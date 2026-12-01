@@ -154,12 +154,36 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
 
   function save() {
     const amt = parseFloat(amount);
+    const amountChanged = amount.trim() !== "" && Number.isFinite(amt) && amt !== currentTotal;
+    if (amountChanged && amt <= 0) {
+      setError("Amount must be greater than zero.");
+      return;
+    }
+    const descChanged = description.trim() !== ((payload.description as string) ?? "").trim();
+    const custChanged = !!customerId && customerId !== ((payload.customerId as string) ?? "");
+    if (!amountChanged && !descChanged && !custChanged) {
+      setEditing(false);
+      setError(null);
+      return;
+    }
+    setError(null);
     editInvoice.mutate({
       id,
-      customerId: customerId || undefined,
-      amount: Number.isFinite(amt) ? amt : undefined,
-      description: description.trim() || undefined,
+      customerId: custChanged ? customerId : undefined,
+      amount: amountChanged ? amt : undefined,
+      description: descChanged ? description.trim() : undefined,
     });
+  }
+
+  function cancel() {
+    setEditing(false);
+    setError(null);
+    setCustomerId((payload.customerId as string) ?? "");
+    setCustomerName((payload.customerName as string) ?? "");
+    setAmount(currentTotal != null ? String(currentTotal) : "");
+    setDescription((payload.description as string) ?? "");
+    setCustFilter("");
+    setCustOpen(false);
   }
 
   return (
@@ -216,7 +240,7 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
                   <ChevronsUpDown className="h-3.5 w-3.5 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="p-0 w-[--radix-popover-trigger-width]" align="start">
+              <PopoverContent className="p-0 w-[var(--radix-popover-trigger-width)]" align="start">
                 <Input
                   autoFocus
                   placeholder="Search clients…"
@@ -228,7 +252,12 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
                   {customers.isLoading && (
                     <p className="px-3 py-2 text-[12px] text-fg-muted">Loading…</p>
                   )}
-                  {!customers.isLoading && filtered.length === 0 && (
+                  {customers.isError && (
+                    <p className="px-3 py-2 text-[12px] text-negative">
+                      Couldn\'t load clients — amount and description are still editable.
+                    </p>
+                  )}
+                  {!customers.isLoading && !customers.isError && filtered.length === 0 && (
                     <p className="px-3 py-2 text-[12px] text-fg-muted">No clients found.</p>
                   )}
                   {filtered.map((c) => (
@@ -239,6 +268,7 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
                       onClick={() => {
                         setCustomerId(c.id);
                         setCustomerName(c.name);
+                        setCustFilter("");
                         setCustOpen(false);
                       }}
                     >
@@ -285,10 +315,7 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
               size="sm"
               variant="ghost"
               className="h-7 text-[12px]"
-              onClick={() => {
-                setEditing(false);
-                setError(null);
-              }}
+              onClick={cancel}
               disabled={editInvoice.isPending}
             >
               Cancel
