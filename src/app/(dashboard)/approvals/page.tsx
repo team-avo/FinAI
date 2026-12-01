@@ -139,11 +139,21 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
   const customers = trpc.zoho.listCustomers.useQuery(undefined, { enabled: editing });
 
   const editInvoice = trpc.approvals.editInvoice.useMutation({
-    onSuccess: () => {
+    onSuccess: (saved) => {
       utils.approvals.list.invalidate();
       setEditing(false);
       setError(null);
       setPdfKey((k) => k + 1); // reload the PDF
+      // Resync field state from the refreshed payload so a subsequent edit
+      // compares against the current values (not stale ones from mount).
+      const p = (saved?.payload ?? {}) as Record<string, unknown>;
+      const t = typeof p.total === "string" ? parseFloat(p.total) : (p.total as number | undefined);
+      setCustomerId((p.customerId as string) ?? "");
+      setCustomerName((p.customerName as string) ?? "");
+      setAmount(t != null && !Number.isNaN(t) ? String(t) : "");
+      setDescription((p.description as string) ?? "");
+      setCustFilter("");
+      setCustOpen(false);
     },
     onError: (e) => setError(e.message),
   });
