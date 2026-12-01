@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { signIn } from "@/lib/auth-client";
 
 export function LoginForm() {
   const [email, setEmail] = useState("");
@@ -28,12 +28,14 @@ export function LoginForm() {
     // Read callbackUrl from the browser at submit time (no Suspense needed).
     // Full page reload ensures the fresh session cookie is sent with the
     // first server request — router.push() races with cookie registration.
+    // V1-only: land on Approvals (the invoice review surface). Ignore stale
+    // callbackUrls that point at the now-hidden dashboard.
     const params = new URLSearchParams(window.location.search);
     const callbackUrl = params.get("callbackUrl");
     const dest =
-      callbackUrl && callbackUrl !== "/" && callbackUrl !== "/login"
+      callbackUrl && callbackUrl !== "/" && callbackUrl !== "/login" && callbackUrl !== "/dashboard"
         ? callbackUrl
-        : "/dashboard";
+        : "/approvals";
     window.location.href = dest;
   }
 
@@ -67,9 +69,7 @@ export function LoginForm() {
         />
       </div>
 
-      {error && (
-        <p className="text-[12px] text-rose-400 font-mono">{error}</p>
-      )}
+      {error && <p className="text-[12px] text-rose-400 font-mono">{error}</p>}
 
       <Button type="submit" className="w-full" size="default" disabled={loading}>
         {loading ? "Signing in…" : "Sign in"}
