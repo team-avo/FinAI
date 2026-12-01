@@ -105,6 +105,49 @@ export async function createZohoDraftInvoice(
   return data.invoice;
 }
 
+export interface UpdateDraftInvoiceArgs {
+  customerId?: string;
+  lines?: DraftInvoiceLine[];
+  notes?: string;
+  referenceNumber?: string;
+}
+
+/**
+ * Update an existing DRAFT invoice in place (the edit-before-send loop). Only
+ * sends the fields provided; tax/total recalculate from the customer's Zoho
+ * profile. Returns the refreshed invoice so callers can read the new total.
+ */
+export async function updateZohoDraftInvoice(
+  conn: ZohoConnection,
+  invoiceId: string,
+  args: UpdateDraftInvoiceArgs,
+): Promise<ZohoInvoice> {
+  const data = await zohoFetch<{ invoice: ZohoInvoice }>(conn, `/invoices/${invoiceId}`, {
+    method: "PUT",
+    body: {
+      customer_id: args.customerId,
+      notes: args.notes,
+      reference_number: args.referenceNumber,
+      line_items: args.lines?.map((l) => ({
+        name: l.name,
+        description: l.description,
+        rate: l.rate,
+        quantity: l.quantity ?? 1,
+      })),
+    },
+  });
+  return data.invoice;
+}
+
+/** List active billable customers (customer/both) for the edit dropdown. */
+export async function listZohoCustomers(conn: ZohoConnection): Promise<ZohoContact[]> {
+  const data = await zohoFetch<{ contacts?: ZohoContact[] }>(conn, "/contacts", {
+    query: { status: "active", per_page: 200 },
+  });
+  const contacts = data.contacts ?? [];
+  return contacts.filter((c) => c.contact_type === "customer" || c.contact_type === "both");
+}
+
 /** Fetch one invoice (e.g. to confirm its status before/after an action). */
 export async function getZohoInvoice(
   conn: ZohoConnection,

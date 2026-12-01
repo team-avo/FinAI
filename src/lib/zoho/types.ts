@@ -36,6 +36,7 @@ export interface ZohoInvoice {
   place_of_supply?: string;
   email?: string;
   reference_number?: string;
+  line_items?: { name?: string; description?: string; rate?: number; quantity?: number }[];
 }
 
 export interface ZohoExpense {
