@@ -3,7 +3,7 @@ import { db } from "@/lib/db/client";
 import { zohoConnections } from "@/lib/db/schema";
 import { findConnectionForUserOrg } from "@/lib/zoho/auth";
 import { listZohoCustomers } from "@/lib/zoho/invoices";
-import { router, protectedProcedure } from "../init";
+import { protectedProcedure, router } from "../init";
 
 /**
  * Zoho integration status / management.
@@ -26,9 +26,7 @@ export const zohoRouter = router({
         scope: zohoConnections.scope,
       })
       .from(zohoConnections)
-      .where(
-        and(eq(zohoConnections.userId, ctx.userId), eq(zohoConnections.orgId, ctx.orgId)),
-      )
+      .where(and(eq(zohoConnections.userId, ctx.userId), eq(zohoConnections.orgId, ctx.orgId)))
       .limit(1);
 
     if (own) return { connected: true as const, ownConnection: true, ...own };
@@ -62,6 +60,10 @@ export const zohoRouter = router({
     const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
     if (!conn) return [];
     const contacts = await listZohoCustomers(conn);
-    return contacts.map((c) => ({ id: c.contact_id, name: c.contact_name, email: c.email ?? null }));
+    return contacts.map((c) => ({
+      id: c.contact_id,
+      name: c.contact_name,
+      email: c.email ?? null,
+    }));
   }),
 });
