@@ -202,6 +202,13 @@ export const approvalsRouter = router({
       if (!row) throw new Error("This invoice is no longer pending — it can't be edited.");
       if (row.type !== "invoice_send") throw new Error("Only invoices can be edited this way.");
 
+      const hasEdit =
+        input.customerId !== undefined ||
+        input.amount !== undefined ||
+        input.description !== undefined;
+      if (!hasEdit)
+        throw new Error("Nothing to change — provide a client, amount, or description.");
+
       const payload = parseInvoiceSendPayload(row);
       const conn = await getFreshConnection(payload.zohoConnectionId);
 
@@ -211,6 +218,11 @@ export const approvalsRouter = router({
       const live = await getZohoInvoice(conn, payload.zohoInvoiceId);
       const baseRate = live.line_items?.[0]?.rate;
       const fallbackDescription = live.line_items?.[0]?.name ?? live.line_items?.[0]?.description;
+      if (input.amount === undefined && baseRate === undefined) {
+        throw new Error(
+          "Couldn't read the invoice's current amount from Zoho — set the amount to edit it.",
+        );
+      }
 
       const resolved = resolveInvoiceEdit({
         payload,
