@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Bot, Send, X, Loader2 } from "lucide-react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { cn } from "@/lib/utils";
+import { Bot, Loader2, Send, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { GlowBorder } from "@/components/effects/glow-border";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 import { MessageBubble } from "./message-bubble";
-import { GlowBorder } from "@/components/effects/glow-border";
 
 function getMessageText(msg: UIMessage): string {
   return msg.parts
@@ -17,7 +17,16 @@ function getMessageText(msg: UIMessage): string {
     .join("");
 }
 
-type ToolInvPart = { type: "tool-invocation"; toolInvocation: { toolName: string; toolCallId: string; state: "call" | "partial-call" | "result"; args: Record<string, unknown>; result?: unknown } };
+type ToolInvPart = {
+  type: "tool-invocation";
+  toolInvocation: {
+    toolName: string;
+    toolCallId: string;
+    state: "call" | "partial-call" | "result";
+    args: Record<string, unknown>;
+    result?: unknown;
+  };
+};
 
 function getToolInvocations(msg: UIMessage) {
   return msg.parts
@@ -66,10 +75,7 @@ export function ChatDock({ open, onClose }: { open: boolean; onClose: () => void
   return (
     <>
       {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
+      <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]" onClick={onClose} />
 
       {/* Drawer */}
       <div
@@ -105,26 +111,24 @@ export function ChatDock({ open, onClose }: { open: boolean; onClose: () => void
                 <Bot className="h-6 w-6 text-accent" />
               </div>
               <p className="text-[13px] font-medium text-fg">How can I help?</p>
-              <p className="text-[12px] text-fg-muted mt-1 max-w-[200px]">
-                Create invoices, record expenses, or ask financial questions.
+              <p className="text-[12px] text-fg-muted mt-1 max-w-[220px]">
+                Create an invoice for a client — just describe it and I'll draft it for your review.
               </p>
               <div className="mt-4 flex flex-col gap-1.5 w-full max-w-[260px]">
-                {[
-                  "Show me this month's P&L",
-                  "Record ₹500 expense for Swiggy",
-                  "Create invoice for Acme Corp",
-                ].map((prompt) => (
-                  <button
-                    key={prompt}
-                    className="text-left rounded border border-border px-3 py-2 text-[12px] text-fg-muted hover:border-border-strong hover:text-fg transition-colors"
-                    onClick={() => {
-                      setInput(prompt);
-                      setTimeout(() => inputRef.current?.focus(), 50);
-                    }}
-                  >
-                    {prompt}
-                  </button>
-                ))}
+                {["Create an invoice for Evolution Medical for 25000 for software services"].map(
+                  (prompt) => (
+                    <button
+                      key={prompt}
+                      className="text-left rounded border border-border px-3 py-2 text-[12px] text-fg-muted hover:border-border-strong hover:text-fg transition-colors"
+                      onClick={() => {
+                        setInput(prompt);
+                        setTimeout(() => inputRef.current?.focus(), 50);
+                      }}
+                    >
+                      {prompt}
+                    </button>
+                  ),
+                )}
               </div>
             </div>
           )}

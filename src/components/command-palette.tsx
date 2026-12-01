@@ -1,33 +1,16 @@
 "use client";
 
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "cmdk";
-import {
-  BarChart3,
-  FileText,
-  Home,
-  Receipt,
-  Search,
-  Settings,
-  Users,
-} from "lucide-react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "cmdk";
+import { ClipboardList, Search, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+// V1-only: the command palette mirrors the shipped surface — Approvals (invoice
+// review) and Settings (connect Zoho). Invoice creation lives in the AI
+// assistant, not a route, so there is no "New Invoice" command here.
 const NAVIGATION = [
-  { label: "Dashboard", icon: Home, href: "/dashboard" },
-  { label: "Contacts", icon: Users, href: "/dashboard/contacts" },
-  { label: "Invoices", icon: FileText, href: "/dashboard/invoices" },
-  { label: "Expenses", icon: Receipt, href: "/dashboard/expenses" },
-  { label: "Reports", icon: BarChart3, href: "/dashboard/reports" },
-  { label: "Settings", icon: Settings, href: "/dashboard/settings" },
+  { label: "Approvals", icon: ClipboardList, href: "/approvals" },
+  { label: "Settings", icon: Settings, href: "/settings" },
 ];
 
 export function CommandPalette() {
@@ -113,43 +96,10 @@ export function CommandPalette() {
                 </CommandItem>
               ))}
             </CommandGroup>
-
-            <CommandSeparator className="mx-2 my-1 h-px bg-border" />
-
-            <CommandGroup
-              heading={
-                <span className="px-2 pb-1 pt-2 block text-[10px] uppercase tracking-widest text-fg-subtle font-mono">
-                  Actions
-                </span>
-              }
-            >
-              <CommandItem
-                value="New Invoice"
-                onSelect={() => navigate("/dashboard/invoices/new")}
-                className="flex items-center gap-2.5 rounded px-2 py-2 text-[13px] text-fg-muted cursor-pointer select-none
-                  data-[selected=true]:bg-bg-subtle data-[selected=true]:text-fg
-                  hover:bg-bg-subtle hover:text-fg transition-colors"
-              >
-                <FileText className="h-4 w-4 shrink-0" />
-                New Invoice
-              </CommandItem>
-              <CommandItem
-                value="New Expense"
-                onSelect={() => navigate("/dashboard/expenses/new")}
-                className="flex items-center gap-2.5 rounded px-2 py-2 text-[13px] text-fg-muted cursor-pointer select-none
-                  data-[selected=true]:bg-bg-subtle data-[selected=true]:text-fg
-                  hover:bg-bg-subtle hover:text-fg transition-colors"
-              >
-                <Receipt className="h-4 w-4 shrink-0" />
-                New Expense
-              </CommandItem>
-            </CommandGroup>
           </CommandList>
 
           <div className="border-t border-border px-3 py-2 flex items-center justify-between">
-            <span className="text-[11px] text-fg-subtle font-mono">
-              FinAI command center
-            </span>
+            <span className="text-[11px] text-fg-subtle font-mono">FinAI command center</span>
             <span className="text-[11px] text-fg-subtle flex items-center gap-2">
               <kbd className="rounded border border-border px-1 text-[10px] font-mono">↑↓</kbd>
               navigate

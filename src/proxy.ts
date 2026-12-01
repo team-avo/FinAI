@@ -44,9 +44,19 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Redirect authenticated users from the marketing root to the dashboard
-  if (pathname === "/") {
-    return NextResponse.redirect(new URL("/dashboard", req.url));
+  // V1-only: the only authenticated *pages* are Approvals (invoice review) and
+  // Settings (connect Zoho). The marketing root and every hidden feature page
+  // bounce to Approvals. API routes (/api/*) are never redirected — they're the
+  // app's data plane (tRPC, the invoice-PDF route, Zoho connect/callback, etc.).
+  if (!pathname.startsWith("/api")) {
+    const isV1Page =
+      pathname === "/approvals" ||
+      pathname === "/settings" ||
+      pathname.startsWith("/approvals/") ||
+      pathname.startsWith("/settings/");
+    if (!isV1Page) {
+      return NextResponse.redirect(new URL("/approvals", req.url));
+    }
   }
 
   return NextResponse.next();

@@ -5,7 +5,6 @@ import { MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CommandPalette } from "@/components/command-palette";
 import { UserMenu } from "@/components/dashboard/user-menu";
-import { NotificationBell } from "@/components/dashboard/notification-bell";
 
 const ROUTE_LABELS: Record<string, string> = {
   "/": "Dashboard",
@@ -46,7 +45,6 @@ export function Topbar({ onOpenChat }: { onOpenChat?: () => void }) {
           <MessageSquare className="h-4 w-4" />
         </Button>
 
-        <NotificationBell />
         <UserMenu />
       </div>
     </header>
