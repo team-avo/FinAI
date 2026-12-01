@@ -254,7 +254,7 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
                   )}
                   {customers.isError && (
                     <p className="px-3 py-2 text-[12px] text-negative">
-                      Couldn\'t load clients — amount and description are still editable.
+                      Couldn't load clients — amount and description are still editable.
                     </p>
                   )}
                   {!customers.isLoading && !customers.isError && filtered.length === 0 && (
