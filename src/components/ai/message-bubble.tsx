@@ -23,6 +23,7 @@ export interface Message {
 }
 
 const TOOL_META: Record<string, { icon: React.ComponentType<{ className?: string }>; label: string }> = {
+  draftZohoInvoice: { icon: FileText, label: "Invoice drafted" },
   createInvoice: { icon: FileText, label: "Created invoice" },
   recordExpense: { icon: Receipt, label: "Recorded expense" },
   getPnL: { icon: TrendingUp, label: "P&L report" },
