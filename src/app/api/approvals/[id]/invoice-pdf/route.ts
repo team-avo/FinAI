@@ -28,14 +28,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const payload = parseInvoiceSendPayload(row);
     const conn = await getFreshConnection(payload.zohoConnectionId);
     const pdf = await getZohoInvoicePdf(conn, payload.zohoInvoiceId);
+    const safeName = (payload.invoiceNumber ?? "invoice").replace(/[^A-Za-z0-9._-]/g, "_");
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${payload.invoiceNumber}.pdf"`,
+        "Content-Disposition": `inline; filename="${safeName}.pdf"`,
         "Cache-Control": "no-store",
       },
     });
-  } catch {
+  } catch (err) {
+    console.error(`[invoice-pdf] approval ${id} failed:`, err);
     return NextResponse.json({ error: "Could not load the invoice PDF" }, { status: 502 });
   }
 }
