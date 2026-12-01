@@ -44,7 +44,9 @@ export function resolveInvoiceEdit(args: {
   const rawDescription =
     input.description !== undefined
       ? input.description
-      : (payload.description ?? fallbackDescription);
+      : payload.description?.trim()
+        ? payload.description
+        : fallbackDescription;
   const description = (rawDescription ?? "").trim();
   if (!description) throw new Error("Description can't be blank.");
 

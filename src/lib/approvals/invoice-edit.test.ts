@@ -48,8 +48,21 @@ describe("resolveInvoiceEdit", () => {
     expect(() => resolveInvoiceEdit({ payload: base, input: {} })).toThrow(/nothing to change/i);
   });
 
-  it("throws on a non-positive amount", () => {
+  it("throws on a non-positive or non-finite amount", () => {
     expect(() => resolveInvoiceEdit({ payload: base, input: { amount: 0 } })).toThrow(/amount/i);
+    expect(() => resolveInvoiceEdit({ payload: base, input: { amount: -5 } })).toThrow(/amount/i);
+    expect(() => resolveInvoiceEdit({ payload: base, input: { amount: Number.NaN } })).toThrow(
+      /amount/i,
+    );
+  });
+
+  it("falls back to fallbackDescription when the stored description is an empty string", () => {
+    const r = resolveInvoiceEdit({
+      payload: { ...base, description: "" },
+      input: { amount: 40000 },
+      fallbackDescription: "live desc",
+    });
+    expect(r.line).toEqual({ name: "live desc", rate: 40000 });
   });
 
   it("throws when no description can be resolved", () => {
