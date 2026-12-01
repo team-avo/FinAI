@@ -1,8 +1,15 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { executeApproval, voidApprovalInvoice } from "@/lib/approvals/execute";
+import {
+  executeApproval,
+  parseInvoiceSendPayload,
+  voidApprovalInvoice,
+} from "@/lib/approvals/execute";
+import { resolveInvoiceEdit } from "@/lib/approvals/invoice-edit";
 import { db } from "@/lib/db/client";
 import { approvalQueue } from "@/lib/db/schema";
+import { getFreshConnection } from "@/lib/zoho/auth";
+import { getZohoInvoice, listZohoCustomers, updateZohoDraftInvoice } from "@/lib/zoho/invoices";
 import { protectedProcedure, router } from "../init";
 import { logActivity } from "./activity";
 
@@ -166,5 +173,101 @@ export const approvalsRouter = router({
       });
 
       return row;
+    }),
+
+  // Edit a pending invoice_send draft in place (client / amount / description),
+  // re-drawing the real Zoho draft. Keeps the row PENDING so the existing
+  // approve→email path still applies; the WHERE status='pending' guards ensure
+  // an edit can never touch an invoice that was already emailed.
+  editInvoice: protectedProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        customerId: z.string().optional(),
+        amount: z.number().positive().optional(),
+        description: z.string().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const [row] = await db
+        .select()
+        .from(approvalQueue)
+        .where(
+          and(
+            eq(approvalQueue.id, input.id),
+            eq(approvalQueue.orgId, ctx.orgId),
+            eq(approvalQueue.status, "pending"),
+          ),
+        );
+      if (!row) throw new Error("This invoice is no longer pending — it can't be edited.");
+      if (row.type !== "invoice_send") throw new Error("Only invoices can be edited this way.");
+
+      const payload = parseInvoiceSendPayload(row);
+      const conn = await getFreshConnection(payload.zohoConnectionId);
+
+      // Legacy rows may lack the stored description; read it live only then.
+      let fallbackDescription: string | undefined;
+      if (!payload.description && input.description === undefined) {
+        const live = await getZohoInvoice(conn, payload.zohoInvoiceId);
+        fallbackDescription = live.line_items?.[0]?.name ?? live.line_items?.[0]?.description;
+      }
+
+      const resolved = resolveInvoiceEdit({ payload, input, fallbackDescription });
+
+      // If the client changed, re-resolve its name/email from the org's contacts.
+      let customerName = payload.customerName;
+      let customerEmail = payload.customerEmail ?? null;
+      if (resolved.customerChanged) {
+        const contacts = await listZohoCustomers(conn);
+        const picked = contacts.find((c) => c.contact_id === resolved.customerId);
+        if (!picked) throw new Error("That client isn't in Zoho Books. Pick one from the list.");
+        customerName = picked.contact_name;
+        customerEmail = picked.email ?? null;
+      }
+
+      const updated = await updateZohoDraftInvoice(conn, payload.zohoInvoiceId, {
+        customerId: resolved.customerChanged ? resolved.customerId : undefined,
+        lines: [resolved.line],
+      });
+
+      const newPayload = {
+        ...payload,
+        customerId: resolved.customerId,
+        customerName,
+        customerEmail,
+        description: resolved.description,
+        total: updated.total ?? resolved.amount,
+        lastEditedAt: new Date().toISOString(),
+      };
+
+      // Scope the write to a still-pending row so a concurrent approve wins.
+      const [saved] = await db
+        .update(approvalQueue)
+        .set({ payload: newPayload as never })
+        .where(
+          and(
+            eq(approvalQueue.id, input.id),
+            eq(approvalQueue.orgId, ctx.orgId),
+            eq(approvalQueue.status, "pending"),
+          ),
+        )
+        .returning();
+      if (!saved) throw new Error("This invoice was just actioned — reload the approvals list.");
+
+      await logActivity({
+        orgId: ctx.orgId,
+        actor: `user:${ctx.userId}`,
+        action: "approval:invoice_edited",
+        entityType: "approval",
+        entityRef: input.id,
+        input: {
+          customerId: input.customerId,
+          amount: input.amount,
+          description: input.description,
+        },
+        output: { invoiceNumber: payload.invoiceNumber, total: newPayload.total },
+      }).catch(() => {});
+
+      return saved;
     }),
 });
