@@ -31,6 +31,7 @@ const invoiceSendPayloadSchema = z.object({
   customerId: z.string().optional(),
   customerName: z.string().optional(),
   customerEmail: z.string().nullable().optional(),
+  description: z.string().optional(),
   total: z.union([z.number(), z.string()]).nullable().optional(),
   whatsappTo: z.string().nullable().optional(),
 });

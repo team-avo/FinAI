@@ -107,6 +107,7 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
           customerId: customer.contact_id,
           customerName: customer.contact_name,
           customerEmail: customer.email ?? null,
+          description: input.description,
           total: invoice.total,
           whatsappTo: ctx.whatsappTo ?? null,
         },
