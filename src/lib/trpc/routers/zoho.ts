@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { zohoConnections } from "@/lib/db/schema";
+import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { listZohoCustomers } from "@/lib/zoho/invoices";
 import { router, protectedProcedure } from "../init";
 
 /**
@@ -52,5 +54,14 @@ export const zohoRouter = router({
     }
 
     return { connected: false as const };
+  }),
+
+  // Active billable customers for the invoice edit dropdown. Returns [] when
+  // the org has no Zoho connection so the UI can degrade gracefully.
+  listCustomers: protectedProcedure.query(async ({ ctx }) => {
+    const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
+    if (!conn) return [];
+    const contacts = await listZohoCustomers(conn);
+    return contacts.map((c) => ({ id: c.contact_id, name: c.contact_name, email: c.email ?? null }));
   }),
 });
