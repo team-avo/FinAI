@@ -205,14 +205,18 @@ export const approvalsRouter = router({
       const payload = parseInvoiceSendPayload(row);
       const conn = await getFreshConnection(payload.zohoConnectionId);
 
-      // Legacy rows may lack the stored description; read it live only then.
-      let fallbackDescription: string | undefined;
-      if (!payload.description && input.description === undefined) {
-        const live = await getZohoInvoice(conn, payload.zohoInvoiceId);
-        fallbackDescription = live.line_items?.[0]?.name ?? live.line_items?.[0]?.description;
-      }
+      // Always read the live draft: it gives the current pre-tax line rate (so a
+      // description-only edit never resends the tax-inclusive total as the rate)
+      // and the description for legacy rows that don't carry one on the payload.
+      const live = await getZohoInvoice(conn, payload.zohoInvoiceId);
+      const baseRate = live.line_items?.[0]?.rate;
+      const fallbackDescription = live.line_items?.[0]?.name ?? live.line_items?.[0]?.description;
 
-      const resolved = resolveInvoiceEdit({ payload, input, fallbackDescription });
+      const resolved = resolveInvoiceEdit({
+        payload,
+        input: { ...input, amount: input.amount ?? baseRate },
+        fallbackDescription,
+      });
 
       // If the client changed, re-resolve its name/email from the org's contacts.
       let customerName = payload.customerName;
@@ -252,7 +256,21 @@ export const approvalsRouter = router({
           ),
         )
         .returning();
-      if (!saved) throw new Error("This invoice was just actioned — reload the approvals list.");
+      if (!saved) {
+        await logActivity({
+          orgId: ctx.orgId,
+          actor: `user:${ctx.userId}`,
+          action: "approval:invoice_edit_desync",
+          entityType: "approval",
+          entityRef: input.id,
+          output: {
+            invoiceNumber: payload.invoiceNumber,
+            note: "Zoho draft edited but the approval was no longer pending",
+          },
+          success: false,
+        }).catch(() => {});
+        throw new Error("This invoice was just actioned — reload the approvals list.");
+      }
 
       await logActivity({
         orgId: ctx.orgId,
