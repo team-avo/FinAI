@@ -1,14 +1,16 @@
 "use client";
 
+import { CheckCircle2, ChevronsUpDown, ClipboardList, Clock, Edit2, XCircle } from "lucide-react";
 import { useState } from "react";
-import { CheckCircle2, XCircle, ClipboardList, Clock, Edit2 } from "lucide-react";
-import { trpc } from "@/lib/trpc/client";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
-import { cn } from "@/lib/utils";
-import { formatINR } from "@/lib/utils";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { trpc } from "@/lib/trpc/client";
+import { cn, formatINR } from "@/lib/utils";
 
 type StatusFilter = "pending" | "approved" | "rejected" | "edited" | "all";
 
@@ -43,9 +45,21 @@ function PayloadSummary({ type, payload }: { type: string; payload: Record<strin
     const category = payload.categoryDescription as string | undefined;
     return (
       <div className="text-[12px] text-fg-muted mt-1 space-y-0.5">
-        {vendor && <p>Vendor: <span className="text-fg font-medium">{vendor}</span></p>}
-        {category && <p>Category: <span className="text-fg">{category}</span></p>}
-        {total != null && <p>Amount: <span className="text-fg font-semibold">{formatINR(total)}</span></p>}
+        {vendor && (
+          <p>
+            Vendor: <span className="text-fg font-medium">{vendor}</span>
+          </p>
+        )}
+        {category && (
+          <p>
+            Category: <span className="text-fg">{category}</span>
+          </p>
+        )}
+        {total != null && (
+          <p>
+            Amount: <span className="text-fg font-semibold">{formatINR(total)}</span>
+          </p>
+        )}
       </div>
     );
   }
@@ -57,10 +71,24 @@ function PayloadSummary({ type, payload }: { type: string; payload: Record<strin
     const total = typeof rawTotal === "string" ? parseFloat(rawTotal) : rawTotal;
     return (
       <div className="text-[12px] text-fg-muted mt-1 space-y-0.5">
-        {customer && <p>Customer: <span className="text-fg font-medium">{customer}</span></p>}
-        {number && <p>Invoice: <span className="text-fg">{number}</span></p>}
-        {total != null && !Number.isNaN(total) && <p>Amount: <span className="text-fg font-semibold">{formatINR(total)}</span></p>}
-        <p className="opacity-70">{email ? `Emails ${email} on approval` : "Emails the customer on approval"}</p>
+        {customer && (
+          <p>
+            Customer: <span className="text-fg font-medium">{customer}</span>
+          </p>
+        )}
+        {number && (
+          <p>
+            Invoice: <span className="text-fg">{number}</span>
+          </p>
+        )}
+        {total != null && !Number.isNaN(total) && (
+          <p>
+            Amount: <span className="text-fg font-semibold">{formatINR(total)}</span>
+          </p>
+        )}
+        <p className="opacity-70">
+          {email ? `Emails ${email} on approval` : "Emails the customer on approval"}
+        </p>
       </div>
     );
   }
@@ -70,9 +98,17 @@ function PayloadSummary({ type, payload }: { type: string; payload: Record<strin
     const suggested = payload.suggestedCategory as string | undefined;
     return (
       <div className="text-[12px] text-fg-muted mt-1 space-y-0.5">
-        {vendor && vendor !== "Unknown" && <p>Vendor: <span className="text-fg font-medium">{vendor}</span></p>}
+        {vendor && vendor !== "Unknown" && (
+          <p>
+            Vendor: <span className="text-fg font-medium">{vendor}</span>
+          </p>
+        )}
         {raw && <p className="line-clamp-2">{raw}</p>}
-        {suggested && <p>Suggested: <span className="text-fg">{suggested}</span></p>}
+        {suggested && (
+          <p>
+            Suggested: <span className="text-fg">{suggested}</span>
+          </p>
+        )}
       </div>
     );
   }
@@ -83,11 +119,195 @@ function PayloadSummary({ type, payload }: { type: string; payload: Record<strin
   );
 }
 
+function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<string, unknown> }) {
+  const utils = trpc.useUtils();
+  const [editing, setEditing] = useState(false);
+  const [pdfKey, setPdfKey] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  const currentTotal =
+    typeof payload.total === "string"
+      ? parseFloat(payload.total)
+      : (payload.total as number | undefined);
+  const [customerId, setCustomerId] = useState((payload.customerId as string) ?? "");
+  const [customerName, setCustomerName] = useState((payload.customerName as string) ?? "");
+  const [amount, setAmount] = useState(currentTotal != null ? String(currentTotal) : "");
+  const [description, setDescription] = useState((payload.description as string) ?? "");
+  const [custOpen, setCustOpen] = useState(false);
+  const [custFilter, setCustFilter] = useState("");
+
+  const customers = trpc.zoho.listCustomers.useQuery(undefined, { enabled: editing });
+
+  const editInvoice = trpc.approvals.editInvoice.useMutation({
+    onSuccess: () => {
+      utils.approvals.list.invalidate();
+      setEditing(false);
+      setError(null);
+      setPdfKey((k) => k + 1); // reload the PDF
+    },
+    onError: (e) => setError(e.message),
+  });
+
+  const filtered = (customers.data ?? []).filter((c) =>
+    c.name.toLowerCase().includes(custFilter.trim().toLowerCase()),
+  );
+
+  function save() {
+    const amt = parseFloat(amount);
+    editInvoice.mutate({
+      id,
+      customerId: customerId || undefined,
+      amount: Number.isFinite(amt) ? amt : undefined,
+      description: description.trim() || undefined,
+    });
+  }
+
+  return (
+    <div className="mt-2 space-y-3">
+      <div className="text-[12px] text-fg-muted space-y-0.5">
+        <p>
+          Customer:{" "}
+          <span className="text-fg font-medium">{(payload.customerName as string) ?? "—"}</span>
+        </p>
+        <p>
+          Invoice: <span className="text-fg">{(payload.invoiceNumber as string) ?? "—"}</span>
+        </p>
+        {currentTotal != null && !Number.isNaN(currentTotal) && (
+          <p>
+            Amount: <span className="text-fg font-semibold">{formatINR(currentTotal)}</span>
+          </p>
+        )}
+        <p className="opacity-70">
+          {payload.customerEmail
+            ? `Emails ${payload.customerEmail} on approval`
+            : "Emails the customer on approval"}
+        </p>
+      </div>
+
+      {/* Embedded live draft PDF */}
+      <iframe
+        key={pdfKey}
+        title="Invoice preview"
+        src={`/api/approvals/${id}/invoice-pdf?v=${pdfKey}`}
+        className="w-full h-72 rounded-md border border-border bg-white"
+      />
+
+      {!editing ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 text-[12px] gap-1"
+          onClick={() => setEditing(true)}
+        >
+          <Edit2 className="h-3.5 w-3.5" /> Edit
+        </Button>
+      ) : (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <div className="space-y-1">
+            <Label className="text-[11px]">Client</Label>
+            <Popover open={custOpen} onOpenChange={setCustOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 w-full justify-between text-[12px] font-normal"
+                >
+                  {customerName || "Select a client"}
+                  <ChevronsUpDown className="h-3.5 w-3.5 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="p-0 w-[--radix-popover-trigger-width]" align="start">
+                <Input
+                  autoFocus
+                  placeholder="Search clients…"
+                  value={custFilter}
+                  onChange={(e) => setCustFilter(e.target.value)}
+                  className="h-8 border-0 border-b rounded-none text-[12px]"
+                />
+                <div className="max-h-56 overflow-y-auto">
+                  {customers.isLoading && (
+                    <p className="px-3 py-2 text-[12px] text-fg-muted">Loading…</p>
+                  )}
+                  {!customers.isLoading && filtered.length === 0 && (
+                    <p className="px-3 py-2 text-[12px] text-fg-muted">No clients found.</p>
+                  )}
+                  {filtered.map((c) => (
+                    <button
+                      type="button"
+                      key={c.id}
+                      className="block w-full text-left px-3 py-1.5 text-[12px] hover:bg-bg-elevated"
+                      onClick={() => {
+                        setCustomerId(c.id);
+                        setCustomerName(c.name);
+                        setCustOpen(false);
+                      }}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-[11px]">Amount (₹)</Label>
+            <Input
+              type="number"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="h-8 text-[12px]"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-[11px]">Description</Label>
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="h-8 text-[12px]"
+            />
+          </div>
+
+          {error && <p className="text-[12px] text-negative">{error}</p>}
+
+          <div className="flex items-center gap-2 pt-1">
+            <Button
+              size="sm"
+              className="h-7 text-[12px]"
+              onClick={save}
+              disabled={editInvoice.isPending}
+            >
+              {editInvoice.isPending ? "Saving…" : "Save changes"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-[12px]"
+              onClick={() => {
+                setEditing(false);
+                setError(null);
+              }}
+              disabled={editInvoice.isPending}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ApprovalsPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const utils = trpc.useUtils();
 
-  const { data: items, isLoading } = trpc.approvals.list.useQuery({ status: statusFilter, limit: 50 });
+  const { data: items, isLoading } = trpc.approvals.list.useQuery({
+    status: statusFilter,
+    limit: 50,
+  });
   const { data: pendingCount = 0 } = trpc.approvals.pendingCount.useQuery();
 
   const approve = trpc.approvals.approve.useMutation({
@@ -111,7 +331,9 @@ export default function ApprovalsPage() {
         <div className="flex items-center gap-2">
           <h1 className="text-base font-semibold text-fg">Approvals</h1>
           {pendingCount > 0 && (
-            <Badge variant="warning" className="text-[10px]">{pendingCount} pending</Badge>
+            <Badge variant="warning" className="text-[10px]">
+              {pendingCount} pending
+            </Badge>
           )}
         </div>
       </div>
@@ -120,6 +342,7 @@ export default function ApprovalsPage() {
       <div className="flex gap-1 border-b border-border pb-0">
         {filters.map((f) => (
           <button
+            type="button"
             key={f}
             onClick={() => setStatusFilter(f)}
             className={cn(
@@ -147,7 +370,9 @@ export default function ApprovalsPage() {
               <>
                 <CheckCircle2 className="h-8 w-8 mb-2 opacity-30" />
                 <p className="text-sm">No pending approvals</p>
-                <p className="text-[12px] mt-1 opacity-60">High-value WhatsApp expenses will appear here.</p>
+                <p className="text-[12px] mt-1 opacity-60">
+                  High-value WhatsApp expenses will appear here.
+                </p>
               </>
             ) : (
               <>
@@ -173,7 +398,13 @@ export default function ApprovalsPage() {
                           {TYPE_LABELS[item.type] ?? item.type}
                         </p>
                         <Badge
-                          variant={isPending ? "warning" : item.status === "approved" ? "positive" : "default"}
+                          variant={
+                            isPending
+                              ? "warning"
+                              : item.status === "approved"
+                                ? "positive"
+                                : "default"
+                          }
                           className="text-[10px] capitalize"
                         >
                           {item.status}
@@ -184,7 +415,11 @@ export default function ApprovalsPage() {
                           </Badge>
                         )}
                       </div>
-                      <PayloadSummary type={item.type} payload={payload} />
+                      {item.type === "invoice_send" && item.status === "pending" ? (
+                        <InvoiceSendCardBody id={item.id} payload={payload} />
+                      ) : (
+                        <PayloadSummary type={item.type} payload={payload} />
+                      )}
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <span className="text-[11px] text-fg-muted flex items-center gap-1">
