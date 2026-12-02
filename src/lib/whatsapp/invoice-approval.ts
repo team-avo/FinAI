@@ -4,6 +4,7 @@ import {
   parseInvoiceSendPayload,
   voidApprovalInvoice,
 } from "@/lib/approvals/execute";
+import { InvoiceSendError, type InvoiceSendResult } from "@/lib/approvals/send-invoice";
 import { db } from "@/lib/db/client";
 import { approvalQueue } from "@/lib/db/schema";
 import { logActivity } from "@/lib/trpc/routers/activity";
@@ -39,8 +40,9 @@ async function approve(row: typeof approvalQueue.$inferSelect): Promise<string> 
   const claimed = await claim(row.id, "approved");
   if (!claimed) return `Invoice ${p.invoiceNumber} was already handled.`;
 
+  let result: InvoiceSendResult;
   try {
-    await executeApproval(claimed);
+    result = (await executeApproval(claimed)) as InvoiceSendResult;
   } catch (err) {
     await db
       .update(approvalQueue)
@@ -55,6 +57,7 @@ async function approve(row: typeof approvalQueue.$inferSelect): Promise<string> 
       output: { error: err instanceof Error ? err.message : String(err) },
       success: false,
     }).catch(() => {});
+    if (err instanceof InvoiceSendError) return err.message;
     return "I couldn't email the invoice just now — please try tapping Approve again in a moment.";
   }
 
@@ -67,6 +70,9 @@ async function approve(row: typeof approvalQueue.$inferSelect): Promise<string> 
     output: { zohoInvoiceId: p.zohoInvoiceId, invoiceNumber: p.invoiceNumber },
   }).catch(() => {});
 
+  if (result.alreadySent) {
+    return `${p.invoiceNumber} was already marked as sent in Zoho, so I didn't email it again.`;
+  }
   const who = p.customerName ? ` to ${p.customerName}` : "";
   return `✅ Sent ${p.invoiceNumber}${who} and marked it sent in Zoho.`;
 }

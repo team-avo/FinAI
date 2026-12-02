@@ -14,6 +14,28 @@ interface ZohoFetchOptions {
   accept?: string;
 }
 
+/** A non-2xx Zoho response. `reason` is Zoho's own short message, when it sent one. */
+export class ZohoApiError extends Error {
+  override name = "ZohoApiError";
+  readonly reason: string | null;
+
+  constructor(
+    method: string,
+    path: string,
+    readonly status: number,
+    body: string,
+  ) {
+    super(`Zoho API ${method} ${path} failed (${status}): ${body}`);
+    let reason: unknown;
+    try {
+      reason = JSON.parse(body)?.message;
+    } catch {
+      // Not JSON (e.g. a gateway's HTML page) — nothing readable to show.
+    }
+    this.reason = typeof reason === "string" && reason ? reason : null;
+  }
+}
+
 function apiBaseUrl(conn: ZohoConnection): string {
   // Zoho returns api_domain at OAuth time (e.g. https://www.zohoapis.in for IN
   // edition, .com for US). Fall back to env / IN default.
@@ -91,7 +113,7 @@ export async function zohoFetch<T>(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Zoho API ${options.method ?? "GET"} ${path} failed (${res.status}): ${text}`);
+    throw new ZohoApiError(options.method ?? "GET", path, res.status, text);
   }
   return (await res.json()) as T;
 }
@@ -115,7 +137,7 @@ export async function zohoFetchBinary(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Zoho API ${options.method ?? "GET"} ${path} failed (${res.status}): ${text}`);
+    throw new ZohoApiError(options.method ?? "GET", path, res.status, text);
   }
   return Buffer.from(await res.arrayBuffer());
 }

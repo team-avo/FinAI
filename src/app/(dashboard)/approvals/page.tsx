@@ -2,6 +2,7 @@
 
 import { CheckCircle2, ChevronsUpDown, ClipboardList, Clock, Edit2, XCircle } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,11 +120,22 @@ function PayloadSummary({ type, payload }: { type: string; payload: Record<strin
   );
 }
 
-function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<string, unknown> }) {
+function InvoiceSendCardBody({
+  id,
+  payload,
+  editing,
+  setEditing,
+}: {
+  id: string;
+  payload: Record<string, unknown>;
+  editing: boolean;
+  setEditing: (editing: boolean) => void;
+}) {
   const utils = trpc.useUtils();
-  const [editing, setEditing] = useState(false);
-  const [pdfKey, setPdfKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // Changes whenever the invoice is redrawn, here or in another tab, so the PDF
+  // on screen is always the version that Approve would send.
+  const version = (payload.lastEditedAt as string | undefined) ?? "";
 
   const currentTotal =
     typeof payload.total === "string"
@@ -131,7 +143,14 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
       : (payload.total as number | undefined);
   const [customerId, setCustomerId] = useState((payload.customerId as string) ?? "");
   const [customerName, setCustomerName] = useState((payload.customerName as string) ?? "");
-  const [amount, setAmount] = useState(currentTotal != null ? String(currentTotal) : "");
+  // The editable amount is the line amount before tax, because that is what Zoho
+  // stores and adds tax to. Older rows don't carry it; blank then means "keep".
+  const currentAmount = payload.amount as number | undefined;
+  const tax =
+    currentAmount != null && currentTotal != null
+      ? Math.round((currentTotal - currentAmount) * 100) / 100
+      : 0;
+  const [amount, setAmount] = useState(currentAmount != null ? String(currentAmount) : "");
   const [description, setDescription] = useState((payload.description as string) ?? "");
   const [custOpen, setCustOpen] = useState(false);
   const [custFilter, setCustFilter] = useState("");
@@ -139,21 +158,11 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
   const customers = trpc.zoho.listCustomers.useQuery(undefined, { enabled: editing });
 
   const editInvoice = trpc.approvals.editInvoice.useMutation({
-    onSuccess: (saved) => {
-      utils.approvals.list.invalidate();
-      setEditing(false);
+    onSuccess: async () => {
       setError(null);
-      setPdfKey((k) => k + 1); // reload the PDF
-      // Resync field state from the refreshed payload so a subsequent edit
-      // compares against the current values (not stale ones from mount).
-      const p = (saved?.payload ?? {}) as Record<string, unknown>;
-      const t = typeof p.total === "string" ? parseFloat(p.total) : (p.total as number | undefined);
-      setCustomerId((p.customerId as string) ?? "");
-      setCustomerName((p.customerName as string) ?? "");
-      setAmount(t != null && !Number.isNaN(t) ? String(t) : "");
-      setDescription((p.description as string) ?? "");
-      setCustFilter("");
-      setCustOpen(false);
+      // Keep the form open (and Approve blocked) until the card shows the new version.
+      await utils.approvals.list.invalidate();
+      setEditing(false);
     },
     onError: (e) => setError(e.message),
   });
@@ -162,13 +171,27 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
     c.name.toLowerCase().includes(custFilter.trim().toLowerCase()),
   );
 
+  // Start every edit from the current invoice, which may have changed since this
+  // card first rendered.
+  function startEditing() {
+    setError(null);
+    setCustomerId((payload.customerId as string) ?? "");
+    setCustomerName((payload.customerName as string) ?? "");
+    setAmount(currentAmount != null ? String(currentAmount) : "");
+    setDescription((payload.description as string) ?? "");
+    setCustFilter("");
+    setCustOpen(false);
+    setEditing(true);
+  }
+
   function save() {
-    const amt = parseFloat(amount);
-    const amountChanged = amount.trim() !== "" && Number.isFinite(amt) && amt !== currentTotal;
-    if (amountChanged && amt <= 0) {
-      setError("Amount must be greater than zero.");
+    const blankAmount = amount.trim() === "";
+    const amt = Number(amount);
+    if (blankAmount ? currentAmount != null : !Number.isFinite(amt) || amt <= 0) {
+      setError("Enter an amount greater than zero.");
       return;
     }
+    const amountChanged = !blankAmount && amt !== currentAmount;
     const descChanged = description.trim() !== ((payload.description as string) ?? "").trim();
     const custChanged = !!customerId && customerId !== ((payload.customerId as string) ?? "");
     if (!amountChanged && !descChanged && !custChanged) {
@@ -188,12 +211,6 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
   function cancel() {
     setEditing(false);
     setError(null);
-    setCustomerId((payload.customerId as string) ?? "");
-    setCustomerName((payload.customerName as string) ?? "");
-    setAmount(currentTotal != null ? String(currentTotal) : "");
-    setDescription((payload.description as string) ?? "");
-    setCustFilter("");
-    setCustOpen(false);
   }
 
   return (
@@ -208,7 +225,9 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
         </p>
         {currentTotal != null && !Number.isNaN(currentTotal) && (
           <p>
-            Amount: <span className="text-fg font-semibold">{formatINR(currentTotal)}</span>
+            {tax > 0 ? "Total" : "Amount"}:{" "}
+            <span className="text-fg font-semibold">{formatINR(currentTotal)}</span>
+            {tax > 0 && ` (${formatINR(currentAmount as number)} + ${formatINR(tax)} tax)`}
           </p>
         )}
         <p className="opacity-70">
@@ -220,19 +239,14 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
 
       {/* Embedded live draft PDF */}
       <iframe
-        key={pdfKey}
+        key={version}
         title="Invoice preview"
-        src={`/api/approvals/${id}/invoice-pdf?v=${pdfKey}`}
+        src={`/api/approvals/${id}/invoice-pdf?v=${encodeURIComponent(version)}`}
         className="w-full h-72 rounded-md border border-border bg-white"
       />
 
       {!editing ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-7 text-[12px] gap-1"
-          onClick={() => setEditing(true)}
-        >
+        <Button size="sm" variant="ghost" className="h-7 text-[12px] gap-1" onClick={startEditing}>
           <Edit2 className="h-3.5 w-3.5" /> Edit
         </Button>
       ) : (
@@ -291,14 +305,19 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
           </div>
 
           <div className="space-y-1">
-            <Label className="text-[11px]">Amount (₹)</Label>
+            <Label htmlFor={`amount-${id}`} className="text-[11px]">
+              Amount before tax (₹)
+            </Label>
             <Input
+              id={`amount-${id}`}
               type="number"
               inputMode="decimal"
               value={amount}
+              placeholder={currentAmount == null ? "Leave blank to keep the current amount" : ""}
               onChange={(e) => setAmount(e.target.value)}
               className="h-8 text-[12px]"
             />
+            <p className="text-[11px] text-fg-muted">Zoho adds any tax for this client on top.</p>
           </div>
 
           <div className="space-y-1">
@@ -339,6 +358,8 @@ function InvoiceSendCardBody({ id, payload }: { id: string; payload: Record<stri
 
 export default function ApprovalsPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
+  const [editingIds, setEditingIds] = useState<Record<string, boolean>>({});
+  const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
   const utils = trpc.useUtils();
 
   const { data: items, isLoading } = trpc.approvals.list.useQuery({
@@ -347,17 +368,29 @@ export default function ApprovalsPage() {
   });
   const { data: pendingCount = 0 } = trpc.approvals.pendingCount.useQuery();
 
+  // Refresh after a failure too: the item may have changed or been handled elsewhere.
+  const refresh = () => {
+    utils.approvals.list.invalidate();
+    utils.approvals.pendingCount.invalidate();
+  };
   const approve = trpc.approvals.approve.useMutation({
-    onSuccess: () => {
-      utils.approvals.list.invalidate();
-      utils.approvals.pendingCount.invalidate();
+    onMutate: () => setActionError(null),
+    onSuccess: ({ posted }) => {
+      const sent = posted as { alreadySent?: boolean; invoiceNumber?: string } | null;
+      if (sent?.alreadySent) {
+        toast.info(
+          `${sent.invoiceNumber} was already marked as sent in Zoho, so it wasn't emailed again.`,
+          { duration: 10_000 },
+        );
+      }
     },
+    onError: (e, { id }) => setActionError({ id, message: e.message }),
+    onSettled: refresh,
   });
   const reject = trpc.approvals.reject.useMutation({
-    onSuccess: () => {
-      utils.approvals.list.invalidate();
-      utils.approvals.pendingCount.invalidate();
-    },
+    onMutate: () => setActionError(null),
+    onError: (e, { id }) => setActionError({ id, message: e.message }),
+    onSettled: refresh,
   });
 
   const filters: StatusFilter[] = ["pending", "approved", "rejected", "edited", "all"];
@@ -424,6 +457,8 @@ export default function ApprovalsPage() {
           {items.map((item) => {
             const payload = item.payload as Record<string, unknown>;
             const isPending = item.status === "pending";
+            const isInvoice = item.type === "invoice_send";
+            const isEditing = isInvoice && !!editingIds[item.id];
 
             return (
               <Card key={item.id} className={cn(isPending && "border-amber-500/30")}>
@@ -452,8 +487,15 @@ export default function ApprovalsPage() {
                           </Badge>
                         )}
                       </div>
-                      {item.type === "invoice_send" && item.status === "pending" ? (
-                        <InvoiceSendCardBody id={item.id} payload={payload} />
+                      {isInvoice && isPending ? (
+                        <InvoiceSendCardBody
+                          id={item.id}
+                          payload={payload}
+                          editing={isEditing}
+                          setEditing={(editing) =>
+                            setEditingIds((prev) => ({ ...prev, [item.id]: editing }))
+                          }
+                        />
                       ) : (
                         <PayloadSummary type={item.type} payload={payload} />
                       )}
@@ -479,8 +521,15 @@ export default function ApprovalsPage() {
                         size="sm"
                         variant="default"
                         className="h-7 text-[12px] gap-1"
-                        onClick={() => approve.mutate({ id: item.id })}
-                        disabled={approve.isPending}
+                        onClick={() =>
+                          approve.mutate({
+                            id: item.id,
+                            seenEditedAt: isInvoice
+                              ? ((payload.lastEditedAt as string | undefined) ?? "")
+                              : undefined,
+                          })
+                        }
+                        disabled={approve.isPending || isEditing}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Approve
@@ -495,7 +544,17 @@ export default function ApprovalsPage() {
                         <XCircle className="h-3.5 w-3.5" />
                         Reject
                       </Button>
+                      {isEditing && (
+                        <span className="text-[11px] text-fg-muted">
+                          Save or cancel your changes before approving.
+                        </span>
+                      )}
                     </div>
+                    {actionError?.id === item.id && (
+                      <p role="alert" className="text-[12px] text-negative mt-2">
+                        {actionError.message}
+                      </p>
+                    )}
                   </CardContent>
                 )}
               </Card>
