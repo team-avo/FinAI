@@ -45,7 +45,8 @@ describe("POST /api/ocr/parse", () => {
 
   describe("signed in", () => {
     beforeEach(() => {
-      vi.mocked(getSessionOrg).mockResolvedValue({ userId: "user-1", orgId: "org-1" });
+      const session = { userId: "user-1", orgId: "org-1", role: "owner" as const };
+      vi.mocked(getSessionOrg).mockResolvedValue(session);
     });
 
     it("parses the uploaded bill and returns the result", async () => {
