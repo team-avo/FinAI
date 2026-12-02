@@ -35,12 +35,27 @@ function getToolInvocations(msg: UIMessage) {
     .filter((inv) => inv.state === "result" || inv.state === "call");
 }
 
+/**
+ * Text for a failed chat request. Only messages our own route wrote (`{ error }`)
+ * are shown; anything else may be a raw provider error. The fallback points at
+ * Approvals because a failure can come after the invoice was already drafted.
+ */
+function chatErrorText(error: Error): string {
+  try {
+    const message = JSON.parse(error.message)?.error;
+    if (typeof message === "string") return message;
+  } catch {
+    // Not one of ours.
+  }
+  return "Something went wrong and I couldn't finish. Check Approvals in case the invoice was already drafted. If it isn't there, send your message again.";
+}
+
 export function ChatDock({ open, onClose }: { open: boolean; onClose: () => void }) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [input, setInput] = useState("");
 
-  const { messages, sendMessage, status } = useChat({
+  const { messages, sendMessage, status, error } = useChat({
     transport: new DefaultChatTransport({ api: "/api/ai/chat" }),
   });
 
@@ -54,7 +69,7 @@ export function ChatDock({ open, onClose }: { open: boolean; onClose: () => void
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, error]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,6 +177,15 @@ export function ChatDock({ open, onClose }: { open: boolean; onClose: () => void
                 </div>
               </div>
             </div>
+          )}
+
+          {error && (
+            <p
+              role="alert"
+              className="mb-4 rounded-md border border-negative/30 bg-negative/5 px-3 py-2 text-[13px] text-negative"
+            >
+              {chatErrorText(error)}
+            </p>
           )}
 
           <div ref={messagesEndRef} />
