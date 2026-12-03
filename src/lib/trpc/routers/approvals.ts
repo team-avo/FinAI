@@ -28,7 +28,13 @@ export const approvalsRouter = router({
         .optional(),
     )
     .query(async ({ ctx, input }) => {
-      const conditions = [eq(approvalQueue.orgId, ctx.orgId)];
+      // V1-only: the Approvals surface shows invoice drafts and nothing else.
+      // Legacy approval types (receipt_categorize / expense_record /
+      // large_categorize) are never surfaced here.
+      const conditions = [
+        eq(approvalQueue.orgId, ctx.orgId),
+        eq(approvalQueue.type, "invoice_send"),
+      ];
       if (input?.status && input.status !== "all") {
         conditions.push(eq(approvalQueue.status, input.status));
       }
@@ -44,7 +50,13 @@ export const approvalsRouter = router({
     const rows = await db
       .select({ id: approvalQueue.id })
       .from(approvalQueue)
-      .where(and(eq(approvalQueue.orgId, ctx.orgId), eq(approvalQueue.status, "pending")));
+      .where(
+        and(
+          eq(approvalQueue.orgId, ctx.orgId),
+          eq(approvalQueue.type, "invoice_send"),
+          eq(approvalQueue.status, "pending"),
+        ),
+      );
     return rows.length;
   }),
 
