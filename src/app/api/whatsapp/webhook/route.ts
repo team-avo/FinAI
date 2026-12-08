@@ -1,6 +1,6 @@
 import { google } from "@ai-sdk/google";
 import { streamText } from "ai";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { type NextRequest, NextResponse } from "next/server";
 import { buildSystemPrompt } from "@/lib/ai/prompts/system";
 import { buildAgentToolsWhatsApp } from "@/lib/ai/tools/whatsapp";
@@ -168,11 +168,16 @@ export async function POST(req: NextRequest) {
       convId = conv.id;
     }
 
-    const recentMessages = await db
-      .select()
-      .from(aiMessages)
-      .where(eq(aiMessages.conversationId, convId))
-      .limit(20);
+    // The latest 20 messages, put back in order. Follow-up answers (a GSTIN,
+    // an address) only make sense next to the question that asked for them.
+    const recentMessages = (
+      await db
+        .select()
+        .from(aiMessages)
+        .where(eq(aiMessages.conversationId, convId))
+        .orderBy(desc(aiMessages.createdAt))
+        .limit(20)
+    ).reverse();
 
     await db.insert(aiMessages).values({
       conversationId: convId,

@@ -38,6 +38,8 @@ const invoiceSendPayloadSchema = z.object({
   /** Invoice total from Zoho, including any tax. */
   total: z.union([z.number(), z.string()]).nullable().optional(),
   whatsappTo: z.string().nullable().optional(),
+  /** Who asked FinAI for this invoice, for the duplicate check's "X asked on…". */
+  requestedBy: z.string().nullable().optional(),
   /** Set on every edit; doubles as the version the approver must have seen. */
   lastEditedAt: z.string().optional(),
 });
