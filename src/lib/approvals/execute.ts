@@ -42,6 +42,8 @@ const invoiceSendPayloadSchema = z.object({
   requestedBy: z.string().nullable().optional(),
   /** Set on every edit; doubles as the version the approver must have seen. */
   lastEditedAt: z.string().optional(),
+  /** Set when Zoho reports the emailed invoice bounced; cleared once a later email gets through. */
+  emailBounce: z.object({ to: z.string().nullable(), foundAt: z.string() }).nullable().optional(),
 });
 
 export type InvoiceSendPayload = z.infer<typeof invoiceSendPayloadSchema>;
