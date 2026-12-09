@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   executeApproval,
@@ -6,6 +6,7 @@ import {
   voidApprovalInvoice,
 } from "@/lib/approvals/execute";
 import { resolveInvoiceEdit } from "@/lib/approvals/invoice-edit";
+import { isAlreadySent } from "@/lib/approvals/send-invoice";
 import { db } from "@/lib/db/client";
 import { approvalQueue } from "@/lib/db/schema";
 import { getFreshConnection } from "@/lib/zoho/auth";
@@ -62,7 +63,16 @@ export const approvalsRouter = router({
 
   approve: protectedProcedure
     .input(
-      z.object({ id: z.string(), editedPayload: z.record(z.string(), z.unknown()).optional() }),
+      z.object({
+        id: z.string(),
+        editedPayload: z.record(z.string(), z.unknown()).optional(),
+        /**
+         * The `lastEditedAt` of the invoice the approver was looking at ("" if it
+         * was never edited). When given, a newer edit blocks the approval, so
+         * nobody can send a version they haven't seen.
+         */
+        seenEditedAt: z.string().optional(),
+      }),
     )
     .mutation(async ({ ctx, input }) => {
       const newStatus = input.editedPayload ? ("edited" as const) : ("approved" as const);
@@ -83,6 +93,9 @@ export const approvalsRouter = router({
             eq(approvalQueue.id, input.id),
             eq(approvalQueue.orgId, ctx.orgId),
             eq(approvalQueue.status, "pending"),
+            input.seenEditedAt !== undefined
+              ? sql`coalesce(${approvalQueue.payload}->>'lastEditedAt', '') = ${input.seenEditedAt}`
+              : undefined,
           ),
         )
         .returning();
@@ -94,7 +107,12 @@ export const approvalsRouter = router({
           .from(approvalQueue)
           .where(and(eq(approvalQueue.id, input.id), eq(approvalQueue.orgId, ctx.orgId)));
         if (!existing) throw new Error("Approval not found");
-        return existing;
+        if (existing.status === "pending") {
+          throw new Error(
+            "This invoice was edited after you opened it, so it wasn't sent. Check the updated PDF, then approve again.",
+          );
+        }
+        return { ...existing, posted: null };
       }
 
       // Actually execute the queued action so it reaches the ledger.
@@ -189,8 +207,11 @@ export const approvalsRouter = router({
 
   // Edit a pending invoice_send draft in place (client / amount / description),
   // re-drawing the real Zoho draft. Keeps the row PENDING so the existing
-  // approve→email path still applies; the WHERE status='pending' guards ensure
-  // an edit can never touch an invoice that was already emailed.
+  // approve→email path still applies.
+  //
+  // The row stays locked from the first read until the new payload is saved.
+  // Approve, reject and other edits (from any tab, user or WhatsApp) wait for it,
+  // so an invoice can never be emailed while Zoho and the stored client disagree.
   editInvoice: protectedProcedure
     .input(
       z.object({
@@ -201,19 +222,6 @@ export const approvalsRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const [row] = await db
-        .select()
-        .from(approvalQueue)
-        .where(
-          and(
-            eq(approvalQueue.id, input.id),
-            eq(approvalQueue.orgId, ctx.orgId),
-            eq(approvalQueue.status, "pending"),
-          ),
-        );
-      if (!row) throw new Error("This invoice is no longer pending — it can't be edited.");
-      if (row.type !== "invoice_send") throw new Error("Only invoices can be edited this way.");
-
       const hasEdit =
         input.customerId !== undefined ||
         input.amount !== undefined ||
@@ -221,80 +229,79 @@ export const approvalsRouter = router({
       if (!hasEdit)
         throw new Error("Nothing to change — provide a client, amount, or description.");
 
-      const payload = parseInvoiceSendPayload(row);
-      const conn = await getFreshConnection(payload.zohoConnectionId);
+      const { saved, newPayload } = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(approvalQueue)
+          .where(
+            and(
+              eq(approvalQueue.id, input.id),
+              eq(approvalQueue.orgId, ctx.orgId),
+              eq(approvalQueue.status, "pending"),
+            ),
+          )
+          .for("update");
+        if (!row) throw new Error("This invoice is no longer pending — it can't be edited.");
+        if (row.type !== "invoice_send") throw new Error("Only invoices can be edited this way.");
 
-      // Always read the live draft: it gives the current pre-tax line rate (so a
-      // description-only edit never resends the tax-inclusive total as the rate)
-      // and the description for legacy rows that don't carry one on the payload.
-      const live = await getZohoInvoice(conn, payload.zohoInvoiceId);
-      const baseRate = live.line_items?.[0]?.rate;
-      const fallbackDescription = live.line_items?.[0]?.name ?? live.line_items?.[0]?.description;
-      if (input.amount === undefined && baseRate === undefined) {
-        throw new Error(
-          "Couldn't read the invoice's current amount from Zoho — set the amount to edit it.",
-        );
-      }
+        const payload = parseInvoiceSendPayload(row);
+        const conn = await getFreshConnection(payload.zohoConnectionId);
 
-      const resolved = resolveInvoiceEdit({
-        payload,
-        input: { ...input, amount: input.amount ?? baseRate },
-        fallbackDescription,
+        // Always read the live draft: it gives the current pre-tax line rate (so a
+        // description-only edit never resends the tax-inclusive total as the rate)
+        // and the description for legacy rows that don't carry one on the payload.
+        const live = await getZohoInvoice(conn, payload.zohoInvoiceId);
+        if (isAlreadySent(live)) {
+          throw new Error("This invoice was already sent from Zoho, so it can't be edited here.");
+        }
+        const baseRate = live.line_items?.[0]?.rate;
+        const fallbackDescription = live.line_items?.[0]?.name ?? live.line_items?.[0]?.description;
+        if (input.amount === undefined && baseRate === undefined) {
+          throw new Error(
+            "Couldn't read the invoice's current amount from Zoho — set the amount to edit it.",
+          );
+        }
+
+        const resolved = resolveInvoiceEdit({
+          payload,
+          input: { ...input, amount: input.amount ?? baseRate },
+          fallbackDescription,
+        });
+
+        // If the client changed, re-resolve its name/email from the org's contacts.
+        let customerName = payload.customerName;
+        let customerEmail = payload.customerEmail ?? null;
+        if (resolved.customerChanged) {
+          const contacts = await listZohoCustomers(conn);
+          const picked = contacts.find((c) => c.contact_id === resolved.customerId);
+          if (!picked) throw new Error("That client isn't in Zoho Books. Pick one from the list.");
+          customerName = picked.contact_name;
+          customerEmail = picked.email ?? null;
+        }
+
+        const updated = await updateZohoDraftInvoice(conn, payload.zohoInvoiceId, {
+          customerId: resolved.customerChanged ? resolved.customerId : undefined,
+          lines: [resolved.line],
+        });
+
+        const newPayload = {
+          ...payload,
+          customerId: resolved.customerId,
+          customerName,
+          customerEmail,
+          description: resolved.description,
+          amount: resolved.amount,
+          total: updated.total ?? resolved.amount,
+          lastEditedAt: new Date().toISOString(),
+        };
+
+        const [saved] = await tx
+          .update(approvalQueue)
+          .set({ payload: newPayload as never })
+          .where(eq(approvalQueue.id, row.id))
+          .returning();
+        return { saved, newPayload };
       });
-
-      // If the client changed, re-resolve its name/email from the org's contacts.
-      let customerName = payload.customerName;
-      let customerEmail = payload.customerEmail ?? null;
-      if (resolved.customerChanged) {
-        const contacts = await listZohoCustomers(conn);
-        const picked = contacts.find((c) => c.contact_id === resolved.customerId);
-        if (!picked) throw new Error("That client isn't in Zoho Books. Pick one from the list.");
-        customerName = picked.contact_name;
-        customerEmail = picked.email ?? null;
-      }
-
-      const updated = await updateZohoDraftInvoice(conn, payload.zohoInvoiceId, {
-        customerId: resolved.customerChanged ? resolved.customerId : undefined,
-        lines: [resolved.line],
-      });
-
-      const newPayload = {
-        ...payload,
-        customerId: resolved.customerId,
-        customerName,
-        customerEmail,
-        description: resolved.description,
-        total: updated.total ?? resolved.amount,
-        lastEditedAt: new Date().toISOString(),
-      };
-
-      // Scope the write to a still-pending row so a concurrent approve wins.
-      const [saved] = await db
-        .update(approvalQueue)
-        .set({ payload: newPayload as never })
-        .where(
-          and(
-            eq(approvalQueue.id, input.id),
-            eq(approvalQueue.orgId, ctx.orgId),
-            eq(approvalQueue.status, "pending"),
-          ),
-        )
-        .returning();
-      if (!saved) {
-        await logActivity({
-          orgId: ctx.orgId,
-          actor: `user:${ctx.userId}`,
-          action: "approval:invoice_edit_desync",
-          entityType: "approval",
-          entityRef: input.id,
-          output: {
-            invoiceNumber: payload.invoiceNumber,
-            note: "Zoho draft edited but the approval was no longer pending",
-          },
-          success: false,
-        }).catch(() => {});
-        throw new Error("This invoice was just actioned — reload the approvals list.");
-      }
 
       await logActivity({
         orgId: ctx.orgId,
@@ -307,7 +314,7 @@ export const approvalsRouter = router({
           amount: input.amount,
           description: input.description,
         },
-        output: { invoiceNumber: payload.invoiceNumber, total: newPayload.total },
+        output: { invoiceNumber: newPayload.invoiceNumber, total: newPayload.total },
       }).catch(() => {});
 
       return saved;

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { postExpenseRecord } from "@/lib/ai/tools";
 import type { approvalQueue } from "@/lib/db/schema";
 import { getFreshConnection } from "@/lib/zoho/auth";
-import { emailZohoInvoice, voidZohoInvoice } from "@/lib/zoho/invoices";
+import { voidZohoInvoice } from "@/lib/zoho/invoices";
+import { sendApprovedInvoice } from "./send-invoice";
 
 type ApprovalRow = typeof approvalQueue.$inferSelect;
 
@@ -32,8 +33,13 @@ const invoiceSendPayloadSchema = z.object({
   customerName: z.string().optional(),
   customerEmail: z.string().nullable().optional(),
   description: z.string().optional(),
+  /** Line amount before tax. Absent on rows drafted before this was stored. */
+  amount: z.number().optional(),
+  /** Invoice total from Zoho, including any tax. */
   total: z.union([z.number(), z.string()]).nullable().optional(),
   whatsappTo: z.string().nullable().optional(),
+  /** Set on every edit; doubles as the version the approver must have seen. */
+  lastEditedAt: z.string().optional(),
 });
 
 export type InvoiceSendPayload = z.infer<typeof invoiceSendPayloadSchema>;
@@ -59,15 +65,8 @@ export async function executeApproval(row: ApprovalRow): Promise<unknown> {
 
   if (row.type === "invoice_send") {
     // The draft already exists in Zoho; emailing it attaches the PDF and marks
-    // it sent. Recipient falls back to the contact's stored email in Zoho.
-    const p = invoiceSendPayloadSchema.parse(row.payload);
-    const conn = await getFreshConnection(p.zohoConnectionId);
-    await emailZohoInvoice(
-      conn,
-      p.zohoInvoiceId,
-      p.customerEmail ? { toMailIds: [p.customerEmail] } : {},
-    );
-    return { zohoInvoiceId: p.zohoInvoiceId, invoiceNumber: p.invoiceNumber, emailed: true };
+    // it sent.
+    return sendApprovedInvoice(row.id, invoiceSendPayloadSchema.parse(row.payload));
   }
 
   // Other approval types are not auto-executed yet; approving records the decision.

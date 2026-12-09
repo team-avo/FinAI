@@ -11,10 +11,18 @@ export async function POST(req: Request) {
   // Capture and queries must run against the signed-in user's own org.
   const sess = await getSessionOrg(req);
   if (!sess) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "content-type": "application/json" },
-    });
+    return Response.json(
+      { error: "You're signed out. Sign in again to use chat." },
+      { status: 401 },
+    );
+  }
+  // Drafting is all this assistant does, and it writes to Zoho and the approval
+  // queue — so read-only reviewers are refused before the model runs.
+  if (sess.role === "viewer") {
+    return Response.json(
+      { error: "Your account has read-only (reviewer) access, so you can't create invoices." },
+      { status: 403 },
+    );
   }
 
   const { messages } = await req.json();
