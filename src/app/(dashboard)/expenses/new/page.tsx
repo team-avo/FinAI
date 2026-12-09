@@ -71,6 +71,10 @@ export default function NewExpensePage() {
       formData.append("file", file);
 
       const res = await fetch("/api/ocr/parse", { method: "POST", body: formData });
+      if (res.status === 401) {
+        toast.error("Your session has expired. Please sign in again to scan bills.");
+        return;
+      }
       if (!res.ok) throw new Error("OCR failed");
 
       const data = await res.json();

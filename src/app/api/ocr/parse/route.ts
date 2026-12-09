@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionOrg } from "@/lib/auth/session-org";
 import { parseBillFromBuffer } from "@/lib/ocr/bill-parser";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
+  const sess = await getSessionOrg(req);
+  if (!sess) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
