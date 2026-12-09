@@ -38,6 +38,17 @@ export const aiMessages = pgTable(
   (t) => [index("ai_messages_conversation_idx").on(t.conversationId)],
 );
 
+/**
+ * WhatsApp messages FinAI has already taken. Meta can deliver the same message
+ * more than once, so the webhook claims each id here before acting on it.
+ */
+export const whatsappInboundMessages = pgTable("whatsapp_inbound_messages", {
+  /** Meta's message id ("wamid.…"). */
+  id: varchar("id", { length: 255 }).primaryKey(),
+  fromNumber: varchar("from_number", { length: 32 }).notNull(),
+  receivedAt: timestamp("received_at").notNull().defaultNow(),
+});
+
 export const vendorCategories = pgTable("vendor_categories", {
   id: text("id").primaryKey().$defaultFn(createId),
   orgId: text("org_id")
