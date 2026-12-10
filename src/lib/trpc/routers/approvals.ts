@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { checkInvoiceBounces } from "@/lib/approvals/bounces";
 import {
   executeApproval,
   parseInvoiceSendPayload,
@@ -54,6 +55,12 @@ export const approvalsRouter = router({
         .orderBy(desc(approvalQueue.createdAt))
         .limit(input?.limit ?? 50);
     }),
+
+  /**
+   * Approved invoices whose email bounced, checked against Zoho each time. The
+   * Approvals page polls this, since a bounce arrives a minute or so after sending.
+   */
+  bounces: protectedProcedure.query(({ ctx }) => checkInvoiceBounces(ctx.orgId)),
 
   pendingCount: protectedProcedure.query(async ({ ctx }) => {
     const rows = await db

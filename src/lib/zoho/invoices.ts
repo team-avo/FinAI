@@ -1,7 +1,7 @@
 import type { ZohoConnection } from "@/lib/db/schema";
 import { zohoFetch, zohoFetchAll, zohoFetchBinary } from "./client";
 import type { ZohoContactPayload } from "./client-details";
-import type { ZohoContact, ZohoInvoice, ZohoTax } from "./types";
+import type { ZohoContact, ZohoInvoice, ZohoInvoiceComment, ZohoTax } from "./types";
 
 /**
  * Zoho Books invoice operations for the WhatsApp "invoice-by-chat" workflow.
@@ -200,6 +200,21 @@ export async function getZohoInvoice(
 ): Promise<ZohoInvoice> {
   const data = await zohoFetch<{ invoice: ZohoInvoice }>(conn, `/invoices/${invoiceId}`);
   return data.invoice;
+}
+
+/**
+ * The invoice's history: edits, emails, and bounces. A bounced email only shows
+ * up here, as "Email bounced for invoice sent to …".
+ */
+export async function listZohoInvoiceComments(
+  conn: ZohoConnection,
+  invoiceId: string,
+): Promise<ZohoInvoiceComment[]> {
+  const data = await zohoFetch<{ comments?: ZohoInvoiceComment[] }>(
+    conn,
+    `/invoices/${invoiceId}/comments`,
+  );
+  return data.comments ?? [];
 }
 
 /** Download the invoice as a PDF (bytes) to forward on WhatsApp for approval. */

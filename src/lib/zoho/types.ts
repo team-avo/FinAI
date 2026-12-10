@@ -152,3 +152,14 @@ export interface ZohoOrgInfo {
   fiscal_year_start_month?: number;
   gstin?: string;
 }
+
+/** One entry in an invoice's history (GET /invoices/{id}/comments). */
+export interface ZohoInvoiceComment {
+  comment_id: string;
+  description?: string;
+  comment_type?: string;     // "system" for Zoho's own entries
+  operation_type?: string;   // e.g. "mail_hard_bounce"
+  transaction_type?: string; // "email" for sends and bounces
+  date?: string;
+  time?: string;
+}

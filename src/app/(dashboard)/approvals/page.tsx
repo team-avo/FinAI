@@ -1,6 +1,14 @@
 "use client";
 
-import { CheckCircle2, ChevronsUpDown, ClipboardList, Clock, Edit2, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronsUpDown,
+  ClipboardList,
+  Clock,
+  Edit2,
+  MailWarning,
+  XCircle,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
@@ -10,6 +18,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { BouncedInvoice } from "@/lib/approvals/bounces";
 import { trpc } from "@/lib/trpc/client";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -356,6 +365,46 @@ function InvoiceSendCardBody({
   );
 }
 
+/** Invoices the client never received because the email bounced. */
+function BouncedEmails({ bounces }: { bounces: BouncedInvoice[] }) {
+  if (!bounces.length) return null;
+  return (
+    <Card className="border-negative/40">
+      <CardContent className="py-3 space-y-2">
+        <p className="text-[13px] font-medium text-negative flex items-center gap-1.5">
+          <MailWarning className="h-4 w-4" />
+          {bounces.length === 1
+            ? "An invoice email bounced"
+            : `${bounces.length} invoice emails bounced`}
+        </p>
+        <ul className="space-y-1.5 text-[12px] text-fg-muted">
+          {bounces.map((b) => (
+            <li key={b.id}>
+              <span className="text-fg font-medium">{b.invoiceNumber}</span>
+              {b.customerName && <> for {b.customerName}</>}: the email to{" "}
+              {b.bouncedTo ?? "the client"} bounced, so they haven't received the invoice. Correct
+              their email address in Zoho, then resend the invoice from Zoho.
+              {b.zohoUrl && (
+                <>
+                  {" "}
+                  <a
+                    href={b.zohoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent hover:underline"
+                  >
+                    Open in Zoho
+                  </a>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function ApprovalsPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [editingIds, setEditingIds] = useState<Record<string, boolean>>({});
@@ -367,6 +416,11 @@ export default function ApprovalsPage() {
     limit: 50,
   });
   const { data: pendingCount = 0 } = trpc.approvals.pendingCount.useQuery();
+  // A bounce reaches Zoho a minute or so after sending, so keep checking while the page is open.
+  const { data: bounces = [] } = trpc.approvals.bounces.useQuery(undefined, {
+    refetchInterval: 120_000,
+  });
+  const bouncedIds = new Set(bounces.map((b) => b.id));
 
   // Refresh after a failure too: the item may have changed or been handled elsewhere.
   const refresh = () => {
@@ -407,6 +461,8 @@ export default function ApprovalsPage() {
           )}
         </div>
       </div>
+
+      <BouncedEmails bounces={bounces} />
 
       {/* Filter tabs */}
       <div className="flex gap-1 border-b border-border pb-0">
@@ -481,6 +537,11 @@ export default function ApprovalsPage() {
                         >
                           {item.status}
                         </Badge>
+                        {bouncedIds.has(item.id) && (
+                          <Badge variant="negative" className="text-[10px]">
+                            Email bounced
+                          </Badge>
+                        )}
                         {item.sourceChannel && (
                           <Badge variant="default" className="text-[10px] opacity-60 capitalize">
                             {item.sourceChannel}
