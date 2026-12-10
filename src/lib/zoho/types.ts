@@ -36,7 +36,15 @@ export interface ZohoInvoice {
   place_of_supply?: string;
   email?: string;
   reference_number?: string;
-  line_items?: { name?: string; description?: string; rate?: number; quantity?: number }[];
+  /** Total before tax. */
+  sub_total?: number;
+  line_items?: {
+    name?: string;
+    description?: string;
+    rate?: number;
+    quantity?: number;
+    tax_id?: string;
+  }[];
 }
 
 export interface ZohoExpense {
@@ -83,6 +91,21 @@ export interface ZohoContact {
   outstanding_payable_amount?: number;
   status?: string;
   billing_address?: { state?: string; state_code?: string; country?: string };
+  /** India: business_gst, business_none, overseas, consumer… */
+  gst_treatment?: string;
+  /** India: two-letter state code used as the place of supply, e.g. "MH". */
+  place_of_contact?: string;
+}
+
+/** A tax rate or tax group set up in Zoho Books (Settings → Taxes). */
+export interface ZohoTax {
+  tax_id: string;
+  tax_name: string;
+  tax_percentage: number;
+  /** "tax" for a single tax, "tax_group" for a group such as GST18 (CGST + SGST). */
+  tax_type: string;
+  /** India: "igst", "cgst", "sgst"… on single taxes. */
+  tax_specific_type?: string;
 }
 
 export interface ZohoBankAccount {

@@ -1,4 +1,5 @@
 import { buildAgentTools, buildRecordExpense } from "./index";
+import { buildCreateZohoClient } from "./zoho-client";
 import { buildDraftZohoInvoice } from "./zoho-invoice";
 
 /** Per-message WhatsApp context threaded through to channel-aware tools. */
@@ -19,8 +20,9 @@ export interface WhatsAppToolContext {
  * web tools; the webhook also passes the sender's number so draftZohoInvoice
  * can deliver the PDF + Approve/Reject buttons back.
  *
- * draftZohoInvoice is only exposed to allow-listed senders (ctx.canInvoice), so
- * an arbitrary inbound message can never create or bill an invoice.
+ * createZohoClient and draftZohoInvoice are only exposed to allow-listed senders
+ * (ctx.canInvoice), so an arbitrary inbound message can never create a client
+ * or bill an invoice.
  */
 export function buildAgentToolsWhatsApp(orgId: string, ctx: WhatsAppToolContext = {}) {
   const base = {
@@ -32,6 +34,7 @@ export function buildAgentToolsWhatsApp(orgId: string, ctx: WhatsAppToolContext 
 
   return {
     ...base,
+    createZohoClient: buildCreateZohoClient({ orgId, userId: ctx.userId, actor: "ai_whatsapp" }),
     draftZohoInvoice: buildDraftZohoInvoice({
       orgId,
       whatsappTo: ctx.whatsappTo,

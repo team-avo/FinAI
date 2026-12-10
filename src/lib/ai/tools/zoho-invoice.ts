@@ -1,13 +1,25 @@
 import { tool } from "ai";
+import { and, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import {
+  describeDuplicates,
+  findDuplicateInvoices,
+  type InvoiceRequest,
+} from "@/lib/approvals/duplicates";
 import { enqueueApproval } from "@/lib/approvals/enqueue";
+import { db } from "@/lib/db/client";
+import { approvalQueue, users } from "@/lib/db/schema";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { formatINR } from "@/lib/utils";
 import { sendApprovalButtons, sendDocument, uploadMedia } from "@/lib/whatsapp/client";
 import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { chooseGstTax } from "@/lib/zoho/gst";
 import {
   createZohoDraftInvoice,
+  getZohoContact,
   getZohoInvoicePdf,
+  getZohoOrganisationState,
+  listZohoTaxes,
   resolveZohoCustomer,
 } from "@/lib/zoho/invoices";
 
@@ -33,16 +45,38 @@ export const draftZohoInvoiceParams = z.object({
   customerName: z
     .string()
     .describe("The client to bill, exactly as the user named them. Matched against Zoho Books."),
+  customerId: z
+    .string()
+    .optional()
+    .describe(
+      "Zoho client id, when createZohoClient just created the client or reported it exists.",
+    ),
   amount: z
     .number()
     .positive()
-    .describe("Line amount in INR. Tax is applied per the customer's Zoho tax settings."),
+    .describe("Line amount in INR, before GST unless gstMode is 'included'."),
   description: z
     .string()
     .describe("What the invoice is for, e.g. 'October retainer'. Becomes the line item."),
+  gstRate: z
+    .number()
+    .optional()
+    .describe("GST rate in percent. Defaults to 18. Only set it if the user names another rate."),
+  gstMode: z
+    .enum(["extra", "included", "none"])
+    .optional()
+    .describe(
+      "'extra' (default): GST is added on top. 'included': the amount already includes GST. 'none': no GST. Overseas clients never get GST.",
+    ),
   date: z.string().optional().describe("Invoice date YYYY-MM-DD. Defaults to today."),
   referenceNumber: z.string().optional().describe("Optional PO / reference number."),
   notes: z.string().optional().describe("Optional note shown on the invoice."),
+  confirmedNotDuplicate: z
+    .boolean()
+    .optional()
+    .describe(
+      "True only after the user confirmed this is a separate invoice from the possible duplicates the tool reported.",
+    ),
 });
 
 type DraftZohoInvoiceInput = z.infer<typeof draftZohoInvoiceParams>;
@@ -72,11 +106,14 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
         return "No Zoho Books connection for this business yet. Connect Zoho in the app (Settings → Integrations) first, then try again.";
       }
 
-      // Resolve the customer — never guess who to bill.
-      const { customer, matches } = await resolveZohoCustomer(conn, input.customerName);
+      // Resolve the customer — never guess who to bill. A client id from
+      // createZohoClient is exact; a name is matched against Zoho.
+      const { customer, matches } = input.customerId
+        ? { customer: await getZohoContact(conn, input.customerId), matches: [] }
+        : await resolveZohoCustomer(conn, input.customerName);
       if (!customer) {
         if (matches.length === 0) {
-          return `No customer named "${input.customerName}" in Zoho Books. Add them in Zoho first, or check the spelling.`;
+          return `No client named "${input.customerName}" in Zoho Books. Check the spelling, or offer to create them as a new client with createZohoClient.`;
         }
         const names = matches
           .slice(0, 5)
@@ -85,10 +122,44 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
         return `Found several customers matching "${input.customerName}": ${names}. Which one should I bill? Reply with the exact name.`;
       }
 
+      // Has anyone already asked for this invoice? Partners share one FinAI.
+      if (!input.confirmedNotDuplicate) {
+        const previous = await recentInvoiceRequests(ctx.orgId, customer.contact_id);
+        const matches = findDuplicateInvoices(
+          { customerId: customer.contact_id, description: input.description, amount: input.amount },
+          previous,
+        );
+        if (matches.length) {
+          return [
+            `Not drafted yet: FinAI's duplicate check found earlier invoice requests for ${customer.contact_name}:`,
+            describeDuplicates(matches, { amount: input.amount }),
+            "Tell the user what was found and ask whether this is a separate invoice. Only if they confirm, call draftZohoInvoice again with confirmedNotDuplicate set to true.",
+          ].join("\n");
+        }
+      }
+
+      // GST: CGST + SGST inside the business's state, IGST across states, none
+      // for overseas clients. Zoho needs the tax on every line.
+      const [client, businessState, taxes] = await Promise.all([
+        getZohoContact(conn, customer.contact_id),
+        getZohoOrganisationState(conn),
+        listZohoTaxes(conn),
+      ]);
+      const gst = chooseGstTax({
+        taxes,
+        rate: input.gstRate ?? 18,
+        mode: input.gstMode ?? "extra",
+        overseas: client.gst_treatment === "overseas",
+        clientState: client.place_of_contact ?? client.billing_address?.state,
+        businessState,
+      });
+      if (!gst.ok) return `Not drafted: ${gst.error}`;
+
       // 1. Draft it in Zoho (nothing leaves Zoho yet).
       const invoice = await createZohoDraftInvoice(conn, {
         customerId: customer.contact_id,
-        lines: [{ name: input.description, rate: input.amount }],
+        lines: [{ name: input.description, rate: input.amount, taxId: gst.taxId }],
+        isInclusiveTax: gst.inclusive,
         date: input.date,
         notes: input.notes,
         referenceNumber: input.referenceNumber,
@@ -108,9 +179,10 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
           customerName: customer.contact_name,
           customerEmail: customer.email ?? null,
           description: input.description,
-          amount: input.amount,
+          amount: invoice.sub_total ?? input.amount,
           total: invoice.total,
           whatsappTo: ctx.whatsappTo ?? null,
+          requestedBy: await requesterName(ctx),
         },
       });
 
@@ -152,7 +224,7 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
             ],
           });
 
-          return `Drafted ${invoice.invoice_number} for ${customer.contact_name} (${totalLabel}) and sent it to you for approval. It won't be emailed until you tap Approve.`;
+          return `Drafted ${invoice.invoice_number} for ${customer.contact_name} (${totalLabel}, ${gst.label}) and sent it to you for approval. It won't be emailed until you tap Approve.`;
         } catch (err) {
           logActivity({
             orgId: ctx.orgId,
@@ -163,11 +235,49 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
             output: { error: String(err) },
           }).catch(() => {});
 
-          return `Drafted ${invoice.invoice_number} for ${customer.contact_name} (${totalLabel}), but I couldn't send the PDF preview on WhatsApp just now. You can review and approve it in the app's Approvals tab — it won't be emailed until then.`;
+          return `Drafted ${invoice.invoice_number} for ${customer.contact_name} (${totalLabel}, ${gst.label}), but I couldn't send the PDF preview on WhatsApp just now. You can review and approve it in the app's Approvals tab — it won't be emailed until then.`;
         }
       }
 
-      return `Drafted ${invoice.invoice_number} for ${customer.contact_name} (${totalLabel}). Review and approve it in the app's Approvals tab — it won't be emailed until then.`;
+      return `Drafted ${invoice.invoice_number} for ${customer.contact_name} (${totalLabel}, ${gst.label}). Review and approve it in the app's Approvals tab — it won't be emailed until then.`;
     },
   });
+}
+
+/** Invoice requests for this client over the last year, except rejected ones. */
+async function recentInvoiceRequests(orgId: string, customerId: string): Promise<InvoiceRequest[]> {
+  const yearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select()
+    .from(approvalQueue)
+    .where(
+      and(
+        eq(approvalQueue.orgId, orgId),
+        eq(approvalQueue.type, "invoice_send"),
+        ne(approvalQueue.status, "rejected"),
+        gt(approvalQueue.createdAt, yearAgo),
+        sql`${approvalQueue.payload}->>'customerId' = ${customerId}`,
+      ),
+    );
+  return rows.map((r) => {
+    const p = r.payload as Record<string, unknown>;
+    return {
+      invoiceNumber: String(p.invoiceNumber ?? ""),
+      customerId,
+      description: String(p.description ?? ""),
+      amount: Number(p.amount ?? p.total ?? 0),
+      status: r.status,
+      requestedBy: (p.requestedBy as string | undefined) ?? null,
+      createdAt: r.createdAt,
+    };
+  });
+}
+
+/** The asking user's name on the web; their number on WhatsApp. */
+async function requesterName(ctx: ZohoInvoiceToolContext): Promise<string | null> {
+  if (ctx.userId) {
+    const [u] = await db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId));
+    if (u?.name) return u.name;
+  }
+  return ctx.whatsappTo ?? null;
 }

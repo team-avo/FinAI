@@ -10,7 +10,15 @@ import { isAlreadySent } from "@/lib/approvals/send-invoice";
 import { db } from "@/lib/db/client";
 import { approvalQueue } from "@/lib/db/schema";
 import { getFreshConnection } from "@/lib/zoho/auth";
-import { getZohoInvoice, listZohoCustomers, updateZohoDraftInvoice } from "@/lib/zoho/invoices";
+import { chooseGstTax } from "@/lib/zoho/gst";
+import {
+  getZohoContact,
+  getZohoInvoice,
+  getZohoOrganisationState,
+  listZohoCustomers,
+  listZohoTaxes,
+  updateZohoDraftInvoice,
+} from "@/lib/zoho/invoices";
 import { protectedProcedure, router } from "../init";
 import { logActivity } from "./activity";
 
@@ -279,9 +287,31 @@ export const approvalsRouter = router({
           customerEmail = picked.email ?? null;
         }
 
+        // Keep the line's GST. A new client in another state switches it between
+        // CGST + SGST and IGST at the same rate.
+        let taxId = live.line_items?.[0]?.tax_id || undefined;
+        if (taxId && resolved.customerChanged) {
+          const [taxes, client, businessState] = await Promise.all([
+            listZohoTaxes(conn),
+            getZohoContact(conn, resolved.customerId),
+            getZohoOrganisationState(conn),
+          ]);
+          const current = taxes.find((t) => t.tax_id === taxId);
+          const gst = chooseGstTax({
+            taxes,
+            rate: current?.tax_percentage ?? 18,
+            mode: "extra",
+            overseas: client.gst_treatment === "overseas",
+            clientState: client.place_of_contact ?? client.billing_address?.state,
+            businessState,
+          });
+          if (!gst.ok) throw new Error(gst.error);
+          taxId = gst.taxId;
+        }
+
         const updated = await updateZohoDraftInvoice(conn, payload.zohoInvoiceId, {
           customerId: resolved.customerChanged ? resolved.customerId : undefined,
-          lines: [resolved.line],
+          lines: [{ ...resolved.line, taxId }],
         });
 
         const newPayload = {
@@ -290,7 +320,7 @@ export const approvalsRouter = router({
           customerName,
           customerEmail,
           description: resolved.description,
-          amount: resolved.amount,
+          amount: updated.sub_total ?? resolved.amount,
           total: updated.total ?? resolved.amount,
           lastEditedAt: new Date().toISOString(),
         };
