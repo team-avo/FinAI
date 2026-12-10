@@ -5,7 +5,24 @@ export interface SystemPromptOptions {
   zohoInvoicing?: boolean;
   /** V1-only web assistant: invoicing is the ONLY capability; decline everything else. */
   invoicingOnly?: boolean;
+  /** Replies go out as WhatsApp messages, which don't render Markdown. */
+  whatsapp?: boolean;
 }
+
+// Earlier turns reach the model as text only, without the tool calls behind them.
+const HISTORY_NOTE = `
+
+## Earlier messages
+- Earlier replies in this chat show only their text; the tool calls behind them aren't shown to you. Trust them. Never redo, re-check or apologise for an earlier reply.
+- Answer the newest message. Don't bring up an earlier unfinished request (such as a client still missing details) unless the newest message is about it.`;
+
+// WhatsApp shows *single asterisks* as bold and nothing else from Markdown.
+const WHATSAPP_FORMAT = `
+
+## Replying on WhatsApp
+- Your reply is sent as a WhatsApp message. Write plain text.
+- For bold, use *single asterisks*. Never use **double asterisks**, # headings, tables or [text](link) links.
+- Keep it short enough to read on a phone. Use a short "- " list when asking for several details.`;
 
 export function buildSystemPrompt(orgName = "AdvertOut", opts: SystemPromptOptions = {}) {
   const today = format(new Date(), "dd MMMM yyyy");
@@ -43,7 +60,7 @@ You do two things in Zoho Books: add new clients, and draft invoices for clients
 
 ## Response format
 - Format amounts in INR with the ₹ symbol and Indian numbering (₹1,00,000, not ₹100,000).
-- Be short and direct. Use a short list when asking for several details.`;
+- Be short and direct. Use a short list when asking for several details.${HISTORY_NOTE}`;
   }
 
   const zohoInvoicingSection = opts.zohoInvoicing
@@ -87,5 +104,5 @@ Today is ${today}. The base currency is INR (Indian Rupees).
 - Use clear, professional language
 - Numbers should be formatted in Indian numbering system (₹1,00,000 not ₹100,000)
 - Dates in DD MMM YYYY format
-- Keep responses concise — no more than a few paragraphs unless a detailed report is requested`;
+- Keep responses concise — no more than a few paragraphs unless a detailed report is requested${HISTORY_NOTE}${opts.whatsapp ? WHATSAPP_FORMAT : ""}`;
 }

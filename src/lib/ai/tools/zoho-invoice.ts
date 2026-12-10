@@ -197,7 +197,7 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
       }).catch(() => {});
 
       const totalLabel = formatINR(invoice.total);
-      const toLabel = customer.email ? ` to ${customer.email}` : "";
+      const toLabel = customer.email ? ` at ${customer.email}` : "";
 
       // 3. Best-effort: push the PDF + Approve/Reject buttons to the sender.
       //    The draft + approval already persist, so a WhatsApp failure here
@@ -217,7 +217,7 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
 
           await sendApprovalButtons({
             to: ctx.whatsappTo,
-            body: `Send this invoice to ${customer.contact_name}${toLabel}? Tap Approve to email it, or Reject to cancel.`,
+            body: `Email ${invoice.invoice_number} to ${customer.contact_name}${toLabel}? Tap Approve to send it, or Reject to cancel it.`,
             buttons: [
               { id: `inv_approve:${approval.id}`, title: "Approve & send" },
               { id: `inv_reject:${approval.id}`, title: "Reject" },

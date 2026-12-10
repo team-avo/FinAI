@@ -1,3 +1,5 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 const WA_BASE = "https://graph.facebook.com/v21.0";
 const PHONE_ID = process.env.WHATSAPP_PHONE_NUMBER_ID ?? "";
 const TOKEN = process.env.WHATSAPP_ACCESS_TOKEN ?? "";
@@ -44,7 +46,19 @@ export interface WAButtonMessage {
   footer?: string;
 }
 
+/**
+ * Local testing without Meta: with WHATSAPP_DRY_RUN=1 (never in production),
+ * outgoing messages and uploads are logged instead of sent.
+ */
+function isDryRun(): boolean {
+  return process.env.WHATSAPP_DRY_RUN === "1" && process.env.NODE_ENV !== "production";
+}
+
 async function waFetch(path: string, body: unknown) {
+  if (isDryRun()) {
+    console.log("[whatsapp dry-run] would send:", JSON.stringify(body));
+    return { messages: [{ id: "dry-run" }] };
+  }
   const res = await fetch(`${WA_BASE}${path}`, {
     method: "POST",
     headers: {
@@ -118,6 +132,10 @@ export async function uploadMedia(
   opts: { filename: string; mimeType?: string },
 ): Promise<string> {
   const mimeType = opts.mimeType ?? "application/pdf";
+  if (isDryRun()) {
+    console.log(`[whatsapp dry-run] would upload ${opts.filename} (${file.length} bytes)`);
+    return "dry-run-media";
+  }
 
   const form = new FormData();
   form.set("messaging_product", "whatsapp");
@@ -190,8 +208,11 @@ export async function sendApprovalButtons({ to, body, buttons, header, footer }:
 }
 
 export function verifyWebhookSignature(body: string, signature: string): boolean {
-  const crypto = require("crypto");
   const appSecret = process.env.WHATSAPP_APP_SECRET ?? "";
-  const hash = crypto.createHmac("sha256", appSecret).update(body).digest("hex");
-  return signature === `sha256=${hash}`;
+  if (!appSecret) return false;
+  const expected = Buffer.from(
+    `sha256=${createHmac("sha256", appSecret).update(body).digest("hex")}`,
+  );
+  const given = Buffer.from(signature);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }
