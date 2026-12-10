@@ -1,3 +1,4 @@
+import { buildGetBankPnL } from "./bank-pnl";
 import { buildAgentTools, buildRecordExpense } from "./index";
 import { buildCreateZohoClient } from "./zoho-client";
 import { buildDraftZohoInvoice } from "./zoho-invoice";
@@ -20,13 +21,23 @@ export interface WhatsAppToolContext {
  * web tools; the webhook also passes the sender's number so draftZohoInvoice
  * can deliver the PDF + Approve/Reject buttons back.
  *
- * createZohoClient and draftZohoInvoice are only exposed to allow-listed senders
- * (ctx.canInvoice), so an arbitrary inbound message can never create a client
- * or bill an invoice.
+ * createZohoClient, draftZohoInvoice and getBankPnL are only exposed to
+ * allow-listed senders (ctx.canInvoice), so an arbitrary inbound message can
+ * never create a client, bill an invoice or read the business's P&L.
+ *
+ * The web chat's P&L tools (getPnL, getThisMonthPnL, getExpenseBreakdown) read
+ * FinAI's own ledger, not the business's books, so WhatsApp leaves them out:
+ * the P&L here comes from the bank transactions in Zoho Books.
  */
 export function buildAgentToolsWhatsApp(orgId: string, ctx: WhatsAppToolContext = {}) {
+  const {
+    getPnL: _getPnL,
+    getThisMonthPnL: _getThisMonthPnL,
+    getExpenseBreakdown: _getExpenseBreakdown,
+    ...shared
+  } = buildAgentTools(orgId);
   const base = {
-    ...buildAgentTools(orgId),
+    ...shared,
     recordExpense: buildRecordExpense("whatsapp", orgId),
   };
 
@@ -34,6 +45,7 @@ export function buildAgentToolsWhatsApp(orgId: string, ctx: WhatsAppToolContext 
 
   return {
     ...base,
+    getBankPnL: buildGetBankPnL({ orgId, userId: ctx.userId, actor: "ai_whatsapp" }),
     createZohoClient: buildCreateZohoClient({ orgId, userId: ctx.userId, actor: "ai_whatsapp" }),
     draftZohoInvoice: buildDraftZohoInvoice({
       orgId,

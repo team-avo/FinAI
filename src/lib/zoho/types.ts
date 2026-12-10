@@ -115,8 +115,18 @@ export interface ZohoBankAccount {
   account_number?: string;
   account_type: string;    // bank | creditcard | cash | other
   currency_code?: string;
+  /** Book balance: only transactions categorised in Zoho. */
   balance: number;
   is_active?: boolean;
+  /** Balance the bank reported through the feed (0 without a feed). */
+  bank_balance?: number;
+  uncategorized_transactions?: number;
+  feeds_last_refresh_date?: string;
+  feeds_last_refresh_time?: string;
+  feed_status?: string;
+  /** The bank asks for an OTP on every login, so the feed only refreshes by hand. */
+  mfa_required?: boolean;
+  consent_info?: { consent_remaining_days?: string | number; is_consent_expired?: string | boolean };
 }
 
 export interface ZohoCustomerPayment {
