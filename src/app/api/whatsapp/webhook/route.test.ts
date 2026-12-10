@@ -39,6 +39,8 @@ beforeEach(() => {
   claimed.clear();
   scheduled.length = 0;
   vi.clearAllMocks();
+  // Ignore a real app secret in .env.local; the signature tests set their own.
+  vi.stubEnv("WHATSAPP_APP_SECRET", "");
 });
 afterEach(() => vi.unstubAllEnvs());
 

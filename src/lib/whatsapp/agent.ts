@@ -59,7 +59,11 @@ export async function runWhatsAppAgent(args: {
   whatsappTo?: string;
 }): Promise<string> {
   const reply = await runFinAIAgent({
-    system: buildSystemPrompt("AdvertOut", { zohoInvoicing: args.canInvoice, whatsapp: true }),
+    system: buildSystemPrompt("AdvertOut", {
+      zohoInvoicing: args.canInvoice,
+      bankPnL: args.canInvoice,
+      whatsapp: true,
+    }),
     messages: [
       ...toClaudeHistory(args.history),
       { role: "user", content: toClaudeContent(args.text, args.image) },

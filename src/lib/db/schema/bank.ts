@@ -1,4 +1,16 @@
-import { boolean, numeric, pgEnum, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  date,
+  index,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/pg-core";
 import { createId } from "@/lib/db/utils";
 import { organizations } from "./orgs";
 
@@ -24,3 +36,80 @@ export const bankAccounts = pgTable("bank_accounts", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+export const bankTxDirectionEnum = pgEnum("bank_tx_direction", ["in", "out"]);
+
+/**
+ * A copy of one bank-account transaction from the org's Zoho Books, as the
+ * bank feed brought it in (or as someone added it in Zoho). The daily bank
+ * sync mirrors Zoho for a date window: it adds new rows, updates the ones whose
+ * category changed in Zoho, and removes the ones Zoho no longer has. The P&L is
+ * worked out from these rows.
+ */
+export const bankTransactions = pgTable(
+  "bank_transactions",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    zohoTransactionId: varchar("zoho_transaction_id", { length: 32 }).notNull(),
+    zohoAccountId: varchar("zoho_account_id", { length: 32 }).notNull(),
+    accountName: varchar("account_name", { length: 255 }).notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    /** Always positive; `direction` says which way the money went. */
+    amount: numeric("amount", { precision: 15, scale: 2 }).notNull(),
+    direction: bankTxDirectionEnum("direction").notNull(),
+    /** Zoho's status: uncategorized | categorized | matched | manually_added | excluded. */
+    zohoStatus: varchar("zoho_status", { length: 32 }).notNull(),
+    /** Zoho's transaction type, e.g. deposit, expense, customer_payment, transfer_fund. */
+    transactionType: varchar("transaction_type", { length: 48 }),
+    /** The account Zoho filed it under (e.g. "Office Supplies"), once categorised. */
+    category: varchar("category", { length: 255 }),
+    payee: varchar("payee", { length: 255 }),
+    description: text("description"),
+    referenceNumber: varchar("reference_number", { length: 120 }),
+    syncedAt: timestamp("synced_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("bank_transactions_org_zoho_idx").on(t.orgId, t.zohoTransactionId),
+    index("bank_transactions_org_date_idx").on(t.orgId, t.date),
+  ],
+);
+
+/** One bank or card account as Zoho described it at the last sync. */
+export interface BankBalance {
+  accountId: string;
+  name: string;
+  /** Zoho's book balance: only transactions categorised in Zoho. */
+  balance: number;
+  /** What the bank reported through the feed; null when there's no feed. */
+  bankBalance?: number | null;
+  /** Statement lines still waiting to be categorised in Zoho. */
+  uncategorized?: number;
+  /** When Zoho last refreshed the feed, as Zoho words it. */
+  feedLastRefreshed?: string | null;
+  feedStatus?: string | null;
+  /** The bank asks for an OTP each time, so someone must refresh the feed by hand. */
+  needsOtp?: boolean;
+  /** Days before the bank's consent for the feed runs out, when the bank sets one. */
+  consentDaysLeft?: number | null;
+  consentExpired?: boolean;
+}
+
+/** When each org's bank transactions were last copied from Zoho, and for which dates. */
+export const bankSyncState = pgTable("bank_sync_state", {
+  orgId: text("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  lastSyncedAt: timestamp("last_synced_at").notNull(),
+  syncedFrom: date("synced_from", { mode: "string" }).notNull(),
+  syncedTo: date("synced_to", { mode: "string" }).notNull(),
+  /** Balances of the org's bank and card accounts in Zoho at the last sync. */
+  balances: jsonb("balances").notNull().$type<BankBalance[]>(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export type BankTransaction = typeof bankTransactions.$inferSelect;
+export type NewBankTransaction = typeof bankTransactions.$inferInsert;

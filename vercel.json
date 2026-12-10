@@ -15,6 +15,10 @@
           {
                   "path": "/api/cron/nudges",
                   "schedule": "30 3 * * *"
+          },
+          {
+                  "path": "/api/cron/bank-sync",
+                  "schedule": "30 3 * * *"
           }
     ]
 }

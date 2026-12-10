@@ -7,7 +7,25 @@ export interface SystemPromptOptions {
   invoicingOnly?: boolean;
   /** Replies go out as WhatsApp messages, which don't render Markdown. */
   whatsapp?: boolean;
+  /** Expose the P&L from bank transactions in Zoho Books (getBankPnL). */
+  bankPnL?: boolean;
 }
+
+const BANK_PNL_SECTION = `
+
+## Profit and loss (from the bank)
+- For any question about P&L, profit, income, spending, expenses by category or bank balance, call getBankPnL. Pick the period from the question: today, yesterday, this week, last week, this month, last month, this financial year (from 1 April), or custom dates. If no period is given, use this_month.
+- Relay the figures exactly as the tool gives them. Lead with money in, money out and the net profit or loss, then the biggest lines and the change from the period before. Never invent a figure, a client or a category.
+- If the tool reports unsorted transactions, say how many and that the category split firms up once they're categorised in Zoho Books. Say how fresh the data is (the newest bank transaction's date).
+- If an account line has an ACTION (a feed that needs an OTP refresh, or bank consent running out), tell the user plainly what to do.
+- These figures count money when it moved through the bank, not when it was invoiced. Say so if the user compares them with invoices.
+- If the tool says no bank account is connected, relay its steps for connecting one.`;
+
+// WhatsApp numbers outside the team get no figures, so say so instead of guessing.
+const NO_FIGURES_SECTION = `
+
+## Business figures
+- You can't share P&L, income, spending or bank balances on this number. If asked, say this number isn't set up for the business's figures.`;
 
 // Earlier turns reach the model as text only, without the tool calls behind them.
 const HISTORY_NOTE = `
@@ -92,7 +110,7 @@ Today is ${today}. The base currency is INR (Indian Rupees).
 - When creating an invoice or expense, confirm the details with the user before creation
 - Format all amounts in INR using the ₹ symbol
 - Be concise and direct — this is a professional financial tool
-- If asked about something outside your scope (non-financial topics), politely decline and redirect${zohoInvoicingSection}
+- If asked about something outside your scope (non-financial topics), politely decline and redirect${zohoInvoicingSection}${opts.bankPnL ? BANK_PNL_SECTION : opts.whatsapp ? NO_FIGURES_SECTION : ""}
 
 ## India-Specific Context
 - GST rates: 0%, 5%, 12%, 18%, 28%
