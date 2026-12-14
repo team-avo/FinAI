@@ -10,6 +10,17 @@ describe("buildAgentToolsWhatsApp", () => {
     expect(stranger).not.toHaveProperty("getBankPnL");
   });
 
+  it("lets only the team's numbers import bank statements", () => {
+    const team = buildAgentToolsWhatsApp("advertout", {
+      canInvoice: true,
+      whatsappTo: "919800000001",
+    });
+    const stranger = buildAgentToolsWhatsApp("advertout", { canInvoice: false });
+
+    expect(team).toHaveProperty("importBankStatement");
+    expect(stranger).not.toHaveProperty("importBankStatement");
+  });
+
   it("leaves out the ledger P&L tools, which don't read the business's books", () => {
     for (const tools of [
       buildAgentToolsWhatsApp("advertout", { canInvoice: true }),

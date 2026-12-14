@@ -7,9 +7,16 @@ const resolveInvoiceApprovalById = vi.hoisted(() => vi.fn());
 const resolvePendingInvoiceByText = vi.hoisted(() => vi.fn());
 const stored = vi.hoisted(() => [] as unknown[]);
 const history = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const readStatementFile = vi.hoisted(() => vi.fn());
+const saveStatementUpload = vi.hoisted(() => vi.fn());
 
 vi.mock("./client", () => ({ sendTextMessage, downloadMedia }));
 vi.mock("./transcribe", () => ({ transcribeAudio: vi.fn() }));
+vi.mock("@/lib/bank/statement-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/bank/statement-upload")>()),
+  readStatementFile,
+  saveStatementUpload,
+}));
 vi.mock("./agent", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./agent")>()),
   runWhatsAppAgent,
@@ -141,15 +148,113 @@ describe("handleWhatsAppMessage", () => {
     expect(stored[0]).toMatchObject({ content: "[Sent a bill photo] Swiggy lunch" });
   });
 
-  it("asks for a photo when the file isn't an image Claude can read", async () => {
+  it("asks other numbers for a photo when they send a file", async () => {
+    await handleWhatsAppMessage({
+      id: "wamid.4",
+      from: STRANGER,
+      type: "document",
+      document: { id: "media2", mime_type: "application/pdf", filename: "statement.pdf" },
+    });
+    expect(downloadMedia).not.toHaveBeenCalled();
+    expect(readStatementFile).not.toHaveBeenCalled();
+    expect(sendTextMessage.mock.calls[0][0].text).toMatch(/send the bill as a photo/);
+  });
+
+  it("tells the team which files it can read", async () => {
     await handleWhatsAppMessage({
       id: "wamid.4",
       from: PARTNER,
       type: "document",
-      document: { id: "media2", mime_type: "application/pdf" },
+      document: { id: "media2", mime_type: "application/msword", filename: "letter.doc" },
     });
     expect(downloadMedia).not.toHaveBeenCalled();
-    expect(sendTextMessage.mock.calls[0][0].text).toMatch(/send the bill as a photo/);
+    expect(sendTextMessage.mock.calls[0][0].text).toMatch(/bank statements \(Excel, CSV or PDF\)/);
+  });
+
+  it("reads a team member's statement, keeps it, and asks Claude to import it", async () => {
+    downloadMedia.mockResolvedValue(Buffer.from("xls-bytes"));
+    readStatementFile.mockResolvedValue({
+      ok: true,
+      statement: {
+        lines: [{ date: "2026-12-01", amount: 120000, direction: "in", description: "NEFT" }],
+        from: "2026-12-01",
+        to: "2026-12-01",
+        accountLast4: "5678",
+        balanceCheck: "ok",
+      },
+    });
+    saveStatementUpload.mockResolvedValue({ id: "upl_1" });
+    await handleWhatsAppMessage({
+      id: "wamid.6",
+      from: PARTNER,
+      type: "document",
+      document: {
+        id: "media4",
+        mime_type: "application/vnd.ms-excel",
+        filename: "Acct_Statement_XX5678.xls",
+        caption: "December",
+      },
+    });
+
+    expect(sendTextMessage.mock.calls[0][0].text).toBe("Reading the statement…");
+    expect(readStatementFile).toHaveBeenCalledWith(
+      "sheet",
+      Buffer.from("xls-bytes"),
+      expect.any(String),
+    );
+    expect(saveStatementUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orgId: "advertout",
+        sender: PARTNER,
+        fileName: "Acct_Statement_XX5678.xls",
+        sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      }),
+    );
+    const call = runWhatsAppAgent.mock.calls[0][0];
+    expect(call.text).toMatch(/bank statement, Acct_Statement_XX5678\.xls/);
+    expect(call.text).toMatch(/1 transaction from 1 Dec 2026; ₹1,20,000 in and ₹0 out/);
+    expect(call.text).toMatch(
+      /Upload id: upl_1\. Import it into Zoho Books[\s\S]*My note: December/,
+    );
+    expect(stored[0]).toMatchObject({
+      content: "[Sent a bank statement: Acct_Statement_XX5678.xls] December",
+    });
+  });
+
+  it("explains what's wrong with a statement it can't use, without calling Claude", async () => {
+    downloadMedia.mockResolvedValue(Buffer.from("%PDF"));
+    readStatementFile.mockResolvedValue({
+      ok: false,
+      reason: "That PDF is locked with a password.",
+    });
+    await handleWhatsAppMessage({
+      id: "wamid.7",
+      from: PARTNER,
+      type: "document",
+      document: { id: "media5", mime_type: "application/pdf", filename: "Statement.pdf" },
+    });
+    expect(sendTextMessage.mock.calls.map((c) => c[0].text)).toEqual([
+      "Reading the PDF. This can take up to a minute.",
+      "That PDF is locked with a password.",
+    ]);
+    expect(saveStatementUpload).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+  });
+
+  it("passes a bill PDF to Claude to record as an expense", async () => {
+    downloadMedia.mockResolvedValue(Buffer.from("%PDF-bill"));
+    readStatementFile.mockResolvedValue({ ok: "bill" });
+    await handleWhatsAppMessage({
+      id: "wamid.8",
+      from: PARTNER,
+      type: "document",
+      document: { id: "media6", mime_type: "application/pdf", filename: "INV-221.pdf" },
+    });
+    const call = runWhatsAppAgent.mock.calls[0][0];
+    expect(call.pdf).toEqual({ base64: Buffer.from("%PDF-bill").toString("base64") });
+    expect(call.text).toMatch(/bill\/receipt as a PDF/);
+    expect(saveStatementUpload).not.toHaveBeenCalled();
+    expect(stored[0]).toMatchObject({ content: "[Sent a bill PDF]" });
   });
 
   it("says plainly when voice notes aren't set up", async () => {

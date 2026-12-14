@@ -19,7 +19,13 @@ const BANK_PNL_SECTION = `
 - If the tool reports unsorted transactions, say how many and that the category split firms up once they're categorised in Zoho Books. Say how fresh the data is (the newest bank transaction's date).
 - If an account line has an ACTION (a feed that needs an OTP refresh, or bank consent running out), tell the user plainly what to do.
 - These figures count money when it moved through the bank, not when it was invoiced. Say so if the user compares them with invoices.
-- If the tool says no bank account is connected, relay its steps for connecting one.`;
+- If the tool says no bank account is connected, relay its steps for connecting one.
+
+## Bank statements sent on WhatsApp
+- When the user sends a bank or credit card statement, FinAI has already read and checked it; the message says what it found. Call importBankStatement straight away to put it into Zoho Books.
+- If importBankStatement asks which account the statement is for, list the account names it gives and ask. When the user answers, call importBankStatement again: it lists the accounts with their ids, so call it once more with the accountId of the one the user named. Never guess the account.
+- After an import, call getBankPnL with period custom and the from and to dates the import result gives. Reply with the import result (how many lines were added, and how many were already in Zoho and left out), then the P&L.
+- If the message says the statement prints no running balance, mention that the lines couldn't be double-checked against balances.`;
 
 // WhatsApp numbers outside the team get no figures, so say so instead of guessing.
 const NO_FIGURES_SECTION = `

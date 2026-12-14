@@ -1,7 +1,15 @@
 import { and, desc, eq } from "drizzle-orm";
+import { indiaDate } from "@/lib/bank/periods";
+import {
+  describeStatement,
+  fileSha256,
+  readStatementFile,
+  saveStatementUpload,
+  statementFileKind,
+} from "@/lib/bank/statement-upload";
 import { db } from "@/lib/db/client";
 import { aiConversations, aiMessages } from "@/lib/db/schema";
-import { isReadableImage, runWhatsAppAgent, type WhatsAppImage } from "./agent";
+import { isReadableImage, runWhatsAppAgent, type WhatsAppImage, type WhatsAppPdf } from "./agent";
 import { downloadMedia, sendTextMessage } from "./client";
 import {
   isInvoiceSender,
@@ -22,6 +30,8 @@ interface WhatsAppMedia {
   id?: string;
   mime_type?: string;
   caption?: string;
+  /** Documents only: the file's name as sent. */
+  filename?: string;
 }
 
 /** The parts of a Meta webhook message FinAI reads. */
@@ -41,6 +51,9 @@ export interface WhatsAppInbound {
 
 const BILL_PHOTO_PROMPT =
   "I'm sending a bill/receipt photo. Read it and record it as an expense: extract the vendor, date, base amount, GST (CGST/SGST/IGST), and — important for tax credit — the vendor's GSTIN and the invoice number. If the photo is unclear or a field is missing, ask me instead of guessing.";
+
+const BILL_PDF_PROMPT =
+  "I'm sending a bill/receipt as a PDF. Read it and record it as an expense: extract the vendor, date, base amount, GST (CGST/SGST/IGST), and — important for tax credit — the vendor's GSTIN and the invoice number. If anything is unclear or a field is missing, ask me instead of guessing.";
 
 const reply = (to: string, text: string) => sendTextMessage({ to, text });
 
@@ -81,17 +94,59 @@ async function handle(message: WhatsAppInbound): Promise<void> {
   let userText = "";
   let modelText = "";
   let image: WhatsAppImage | undefined;
+  let pdf: WhatsAppPdf | undefined;
+  const doc = message.document;
+  const fileKind =
+    type === "document" && canInvoice
+      ? statementFileKind(doc?.mime_type ?? "", doc?.filename)
+      : null;
 
   if (type === "text") {
     userText = message.text?.body ?? "";
     modelText = userText;
+  } else if (fileKind && doc?.id) {
+    // A team member's PDF, Excel or CSV: a bank statement to import, or a bill PDF.
+    const fileName = doc.filename?.trim() || (fileKind === "pdf" ? "statement.pdf" : "statement");
+    const caption = doc.caption ?? "";
+    await reply(
+      from,
+      fileKind === "pdf"
+        ? "Reading the PDF. This can take up to a minute."
+        : "Reading the statement…",
+    );
+    // Meta's media link expires after about 5 minutes, so fetch it now.
+    const buffer = await downloadMedia(doc.id);
+    const read = await readStatementFile(fileKind, buffer, indiaDate());
+    if (read.ok === "bill") {
+      pdf = { base64: buffer.toString("base64") };
+      userText = caption ? `[Sent a bill PDF] ${caption}` : "[Sent a bill PDF]";
+      modelText = caption ? `${BILL_PDF_PROMPT}\n\nMy note: ${caption}` : BILL_PDF_PROMPT;
+    } else if (!read.ok) {
+      await reply(from, read.reason);
+      return;
+    } else {
+      const upload = await saveStatementUpload({
+        orgId: ORG_ID,
+        sender: from,
+        fileName,
+        sha256: fileSha256(buffer),
+        statement: read.statement,
+      });
+      userText = `[Sent a bank statement: ${fileName}]${caption ? ` ${caption}` : ""}`;
+      modelText =
+        `I'm sending a bank statement, ${fileName}. FinAI has read it: ${describeStatement(read.statement)}. ` +
+        `Upload id: ${upload.id}. Import it into Zoho Books and give me the P&L for those dates.` +
+        (caption ? `\n\nMy note: ${caption}` : "");
+    }
   } else if (type === "image" || type === "document") {
     const media = type === "image" ? message.image : message.document;
     const mimeType = media?.mime_type ?? "";
     if (!media?.id || !isReadableImage(mimeType)) {
       await reply(
         from,
-        "Please send the bill as a photo (JPG or PNG) and I'll read it and record the expense.",
+        canInvoice
+          ? "I can read bill photos (JPG or PNG), bill PDFs, and bank statements (Excel, CSV or PDF). Please send one of those."
+          : "Please send the bill as a photo (JPG or PNG) and I'll read it and record the expense.",
       );
       return;
     }
@@ -171,6 +226,7 @@ async function handle(message: WhatsAppInbound): Promise<void> {
     history,
     text: modelText,
     image,
+    pdf,
     canInvoice,
     whatsappTo: from,
   });

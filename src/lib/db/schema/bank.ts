@@ -2,6 +2,7 @@ import {
   boolean,
   date,
   index,
+  integer,
   jsonb,
   numeric,
   pgEnum,
@@ -110,6 +111,59 @@ export const bankSyncState = pgTable("bank_sync_state", {
   balances: jsonb("balances").notNull().$type<BankBalance[]>(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/** One transaction line read from a bank or credit card statement file. */
+export interface StatementLine {
+  date: string; // YYYY-MM-DD
+  /** Rupees, always positive; `direction` says which way the money went. */
+  amount: number;
+  direction: "in" | "out";
+  description: string;
+  reference?: string;
+  /** The balance the statement prints after this line, when it prints one. */
+  balance?: number;
+}
+
+/**
+ * A statement someone sent FinAI on WhatsApp, as FinAI read it, until it is
+ * imported into the org's Zoho Books. Kept so the import can wait for the
+ * sender to say which bank account it belongs to, and so the same file is
+ * never imported twice.
+ */
+export const bankStatementUploads = pgTable(
+  "bank_statement_uploads",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** The WhatsApp number that sent it, digits only. */
+    sender: varchar("sender", { length: 32 }).notNull(),
+    fileName: varchar("file_name", { length: 255 }).notNull(),
+    fileSha256: varchar("file_sha256", { length: 64 }).notNull(),
+    /** ready → importing → imported. */
+    status: varchar("status", { length: 16 }).notNull().default("ready"),
+    dateFrom: date("date_from", { mode: "string" }).notNull(),
+    dateTo: date("date_to", { mode: "string" }).notNull(),
+    /** Last four digits of the account number printed on the statement. */
+    accountLast4: varchar("account_last4", { length: 4 }),
+    /** ok: every running balance adds up; none: the statement prints no balances. */
+    balanceCheck: varchar("balance_check", { length: 16 }).notNull(),
+    lines: jsonb("lines").notNull().$type<StatementLine[]>(),
+    zohoAccountId: varchar("zoho_account_id", { length: 32 }),
+    zohoAccountName: varchar("zoho_account_name", { length: 255 }),
+    importedCount: integer("imported_count"),
+    skippedCount: integer("skipped_count"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    importedAt: timestamp("imported_at"),
+  },
+  (t) => [
+    index("bank_statement_uploads_sender_idx").on(t.orgId, t.sender, t.createdAt),
+    index("bank_statement_uploads_file_idx").on(t.orgId, t.fileSha256),
+  ],
+);
+
+export type BankStatementUpload = typeof bankStatementUploads.$inferSelect;
 
 export type BankTransaction = typeof bankTransactions.$inferSelect;
 export type NewBankTransaction = typeof bankTransactions.$inferInsert;
