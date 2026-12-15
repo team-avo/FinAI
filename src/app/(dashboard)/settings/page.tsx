@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
 import { TeamTab } from "@/components/settings/team-tab";
+import { WhatsAppConnectCard } from "@/components/settings/whatsapp-connect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -617,6 +618,8 @@ function IntegrationsTab() {
           )}
         </CardContent>
       </Card>
+
+      <WhatsAppConnectCard />
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { notificationsRouter } from "./routers/notifications";
 import { paymentsRouter } from "./routers/payments";
 import { reportsRouter } from "./routers/reports";
 import { settingsRouter } from "./routers/settings";
+import { whatsappRouter } from "./routers/whatsapp";
 import { zohoRouter } from "./routers/zoho";
 
 export const appRouter = router({
@@ -39,6 +40,7 @@ export const appRouter = router({
   activity: activityRouter,
   briefings: briefingsRouter,
   zoho: zohoRouter,
+  whatsapp: whatsappRouter,
 });
 
 export type AppRouter = typeof appRouter;

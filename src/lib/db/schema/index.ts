@@ -14,4 +14,5 @@ export * from "./orgs";
 export * from "./proactivity";
 export * from "./trust-graph";
 export * from "./users";
+export * from "./whatsapp";
 export * from "./zoho";
