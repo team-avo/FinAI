@@ -1,23 +1,30 @@
 "use client";
 
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { AlertCircle, CheckCircle2, ExternalLink, Monitor, Plug, Smartphone } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { trpc } from "@/lib/trpc/client";
+import { Suspense, useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
+import { TeamTab } from "@/components/settings/team-tab";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
 import { Separator } from "@/components/ui/separator";
-import { TeamTab } from "@/components/settings/team-tab";
-import { toast } from "sonner";
-import { useEffect, Suspense, useState } from "react";
-import { Monitor, Smartphone, Plug, CheckCircle2, AlertCircle, ExternalLink } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { trpc } from "@/lib/trpc/client";
 
 const orgSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -36,14 +43,16 @@ const orgSchema = z.object({
 type OrgValues = z.infer<typeof orgSchema>;
 
 const profileSchema = z.object({ name: z.string().min(1, "Name is required") });
-const passwordSchema = z.object({
-  currentPassword: z.string().min(1, "Required"),
-  newPassword: z.string().min(8, "Minimum 8 characters"),
-  confirmPassword: z.string().min(1, "Required"),
-}).refine((d) => d.newPassword === d.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
-});
+const passwordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Required"),
+    newPassword: z.string().min(8, "Minimum 8 characters"),
+    confirmPassword: z.string().min(1, "Required"),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "Passwords don't match",
+    path: ["confirmPassword"],
+  });
 
 type ProfileValues = z.infer<typeof profileSchema>;
 type PasswordValues = z.infer<typeof passwordSchema>;
@@ -75,19 +84,33 @@ function SettingsPageInner() {
   const activeSessions = trpc.settings.activeSessions.useQuery();
 
   const updateOrg = trpc.settings.updateOrg.useMutation({
-    onSuccess: () => { toast.success("Organization updated"); org.refetch(); },
+    onSuccess: () => {
+      toast.success("Organization updated");
+      org.refetch();
+    },
     onError: (err) => toast.error(err.message),
   });
   const updateProfile = trpc.settings.updateProfile.useMutation({
-    onSuccess: () => { toast.success("Profile updated"); profile.refetch(); },
+    onSuccess: () => {
+      toast.success("Profile updated");
+      profile.refetch();
+    },
     onError: (err) => toast.error(err.message),
   });
   const changePassword = trpc.settings.changePassword.useMutation({
-    onSuccess: () => { toast.success("Password changed"); pwForm.reset(); },
+    onSuccess: () => {
+      toast.success("Password changed");
+      pwForm.reset();
+    },
     onError: (err) => toast.error(err.message),
   });
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<OrgValues>({
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<OrgValues>({
     resolver: zodResolver(orgSchema),
   });
   const profileForm = useForm<ProfileValues>({ resolver: zodResolver(profileSchema) });
@@ -144,7 +167,10 @@ function SettingsPageInner() {
                   <ShimmerSkeleton className="h-8 rounded" />
                 </div>
               ) : (
-                <form onSubmit={profileForm.handleSubmit((d) => updateProfile.mutate(d))} className="space-y-3 max-w-sm">
+                <form
+                  onSubmit={profileForm.handleSubmit((d) => updateProfile.mutate(d))}
+                  className="space-y-3 max-w-sm"
+                >
                   <div className="space-y-1.5">
                     <Label>Email</Label>
                     <Input value={profile.data?.email ?? ""} disabled className="text-fg-muted" />
@@ -153,7 +179,9 @@ function SettingsPageInner() {
                     <Label>Name *</Label>
                     <Input {...profileForm.register("name")} placeholder="Your name" />
                     {profileForm.formState.errors.name && (
-                      <p className="text-[12px] text-negative">{profileForm.formState.errors.name.message}</p>
+                      <p className="text-[12px] text-negative">
+                        {profileForm.formState.errors.name.message}
+                      </p>
                     )}
                   </div>
                   <Button type="submit" disabled={updateProfile.isPending}>
@@ -171,26 +199,47 @@ function SettingsPageInner() {
               <CardDescription>Minimum 8 characters.</CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={pwForm.handleSubmit((d) => changePassword.mutate(d))} className="space-y-3 max-w-sm">
+              <form
+                onSubmit={pwForm.handleSubmit((d) => changePassword.mutate(d))}
+                className="space-y-3 max-w-sm"
+              >
                 <div className="space-y-1.5">
                   <Label>Current password</Label>
-                  <Input {...pwForm.register("currentPassword")} type="password" autoComplete="current-password" />
+                  <Input
+                    {...pwForm.register("currentPassword")}
+                    type="password"
+                    autoComplete="current-password"
+                  />
                   {pwForm.formState.errors.currentPassword && (
-                    <p className="text-[12px] text-negative">{pwForm.formState.errors.currentPassword.message}</p>
+                    <p className="text-[12px] text-negative">
+                      {pwForm.formState.errors.currentPassword.message}
+                    </p>
                   )}
                 </div>
                 <div className="space-y-1.5">
                   <Label>New password</Label>
-                  <Input {...pwForm.register("newPassword")} type="password" autoComplete="new-password" />
+                  <Input
+                    {...pwForm.register("newPassword")}
+                    type="password"
+                    autoComplete="new-password"
+                  />
                   {pwForm.formState.errors.newPassword && (
-                    <p className="text-[12px] text-negative">{pwForm.formState.errors.newPassword.message}</p>
+                    <p className="text-[12px] text-negative">
+                      {pwForm.formState.errors.newPassword.message}
+                    </p>
                   )}
                 </div>
                 <div className="space-y-1.5">
                   <Label>Confirm new password</Label>
-                  <Input {...pwForm.register("confirmPassword")} type="password" autoComplete="new-password" />
+                  <Input
+                    {...pwForm.register("confirmPassword")}
+                    type="password"
+                    autoComplete="new-password"
+                  />
                   {pwForm.formState.errors.confirmPassword && (
-                    <p className="text-[12px] text-negative">{pwForm.formState.errors.confirmPassword.message}</p>
+                    <p className="text-[12px] text-negative">
+                      {pwForm.formState.errors.confirmPassword.message}
+                    </p>
                   )}
                 </div>
                 <Button type="submit" disabled={changePassword.isPending}>
@@ -209,7 +258,9 @@ function SettingsPageInner() {
             <CardContent className="p-0 pb-1">
               {activeSessions.isLoading ? (
                 <div className="p-4 space-y-2">
-                  {Array.from({ length: 2 }).map((_, i) => <ShimmerSkeleton key={i} className="h-12 rounded" />)}
+                  {Array.from({ length: 2 }).map((_, i) => (
+                    <ShimmerSkeleton key={i} className="h-12 rounded" />
+                  ))}
                 </div>
               ) : (
                 <Table>
@@ -228,11 +279,17 @@ function SettingsPageInner() {
                         <TableRow key={s.id}>
                           <TableCell>
                             <span className="flex items-center gap-1.5 text-fg-muted text-[12px]">
-                              {isMobile ? <Smartphone className="h-3.5 w-3.5" /> : <Monitor className="h-3.5 w-3.5" />}
+                              {isMobile ? (
+                                <Smartphone className="h-3.5 w-3.5" />
+                              ) : (
+                                <Monitor className="h-3.5 w-3.5" />
+                              )}
                               {s.userAgent?.slice(0, 40) ?? "Unknown device"}
                             </span>
                           </TableCell>
-                          <TableCell className="font-mono text-[12px] text-fg-muted">{s.ipAddress ?? "—"}</TableCell>
+                          <TableCell className="font-mono text-[12px] text-fg-muted">
+                            {s.ipAddress ?? "—"}
+                          </TableCell>
                           <TableCell className="text-[12px] text-fg-muted">
                             {new Date(s.createdAt).toLocaleDateString("en-IN")}
                           </TableCell>
@@ -253,7 +310,9 @@ function SettingsPageInner() {
         <TabsContent value="org">
           <form onSubmit={handleSubmit((data) => updateOrg.mutate(data))} className="space-y-4">
             <Card>
-              <CardHeader><CardTitle>Organization Details</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle>Organization Details</CardTitle>
+              </CardHeader>
               <CardContent className="space-y-3">
                 {org.isLoading ? (
                   <div className="space-y-3">
@@ -267,15 +326,25 @@ function SettingsPageInner() {
                       <div className="space-y-1.5 col-span-2">
                         <Label>Organization Name *</Label>
                         <Input {...register("name")} placeholder="AdvertOut" />
-                        {errors.name && <p className="text-[12px] text-negative">{errors.name.message}</p>}
+                        {errors.name && (
+                          <p className="text-[12px] text-negative">{errors.name.message}</p>
+                        )}
                       </div>
                       <div className="space-y-1.5">
                         <Label>GSTIN</Label>
-                        <Input {...register("gstin")} placeholder="29AABCU9603R1ZX" className="font-mono" />
+                        <Input
+                          {...register("gstin")}
+                          placeholder="29AABCU9603R1ZX"
+                          className="font-mono"
+                        />
                       </div>
                       <div className="space-y-1.5">
                         <Label>PAN</Label>
-                        <Input {...register("pan")} placeholder="AABCU9603R" className="font-mono" />
+                        <Input
+                          {...register("pan")}
+                          placeholder="AABCU9603R"
+                          className="font-mono"
+                        />
                       </div>
                       <div className="space-y-1.5">
                         <Label>Phone</Label>
@@ -283,7 +352,11 @@ function SettingsPageInner() {
                       </div>
                       <div className="space-y-1.5">
                         <Label>Email</Label>
-                        <Input {...register("email")} type="email" placeholder="hello@advertout.in" />
+                        <Input
+                          {...register("email")}
+                          type="email"
+                          placeholder="hello@advertout.in"
+                        />
                       </div>
                     </div>
 
@@ -303,13 +376,21 @@ function SettingsPageInner() {
                       </div>
                       <div className="space-y-1.5">
                         <Label>Pincode</Label>
-                        <Input {...register("pincode")} placeholder="560001" className="font-mono" />
+                        <Input
+                          {...register("pincode")}
+                          placeholder="560001"
+                          className="font-mono"
+                        />
                       </div>
                     </div>
 
                     <div className="space-y-1.5 max-w-xs">
                       <Label>Fiscal Year Start (MM-DD)</Label>
-                      <Input {...register("fiscalYearStart")} placeholder="04-01" className="font-mono" />
+                      <Input
+                        {...register("fiscalYearStart")}
+                        placeholder="04-01"
+                        className="font-mono"
+                      />
                     </div>
                   </>
                 )}
@@ -331,11 +412,15 @@ function SettingsPageInner() {
 
         <TabsContent value="coa">
           <Card>
-            <CardHeader><CardTitle>Chart of Accounts</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>Chart of Accounts</CardTitle>
+            </CardHeader>
             <CardContent className="p-0 pb-1">
               {coa.isLoading ? (
                 <div className="p-4 space-y-2">
-                  {Array.from({ length: 8 }).map((_, i) => <ShimmerSkeleton key={i} className="h-8 rounded" />)}
+                  {Array.from({ length: 8 }).map((_, i) => (
+                    <ShimmerSkeleton key={i} className="h-8 rounded" />
+                  ))}
                 </div>
               ) : (
                 <Table>
@@ -350,16 +435,22 @@ function SettingsPageInner() {
                   <TableBody>
                     {coa.data?.map((acc) => (
                       <TableRow key={acc.id}>
-                        <TableCell className="font-mono text-[12px] text-fg-muted">{acc.code}</TableCell>
+                        <TableCell className="font-mono text-[12px] text-fg-muted">
+                          {acc.code}
+                        </TableCell>
                         <TableCell className="text-fg">{acc.name}</TableCell>
                         <TableCell>
                           <Badge
                             variant={
-                              acc.type === "asset" ? "info" :
-                              acc.type === "liability" ? "warning" :
-                              acc.type === "income" ? "positive" :
-                              acc.type === "expense" ? "negative" :
-                              "default"
+                              acc.type === "asset"
+                                ? "info"
+                                : acc.type === "liability"
+                                  ? "warning"
+                                  : acc.type === "income"
+                                    ? "positive"
+                                    : acc.type === "expense"
+                                      ? "negative"
+                                      : "default"
                             }
                           >
                             {acc.type}
@@ -385,11 +476,15 @@ function SettingsPageInner() {
         {/* Tax Rates Tab */}
         <TabsContent value="tax">
           <Card>
-            <CardHeader><CardTitle>GST Tax Rates</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>GST Tax Rates</CardTitle>
+            </CardHeader>
             <CardContent className="p-0 pb-1">
               {taxRates.isLoading ? (
                 <div className="p-4 space-y-2">
-                  {Array.from({ length: 6 }).map((_, i) => <ShimmerSkeleton key={i} className="h-8 rounded" />)}
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <ShimmerSkeleton key={i} className="h-8 rounded" />
+                  ))}
                 </div>
               ) : (
                 <Table>
@@ -408,7 +503,9 @@ function SettingsPageInner() {
                         <TableCell>
                           <Badge variant="default">{rate.type.toUpperCase()}</Badge>
                         </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">{rate.rate}%</TableCell>
+                        <TableCell className="text-right font-mono tabular-nums">
+                          {rate.rate}%
+                        </TableCell>
                         <TableCell>
                           <Badge variant={rate.isActive ? "positive" : "default"}>
                             {rate.isActive ? "Active" : "Inactive"}
@@ -455,8 +552,8 @@ function IntegrationsTab() {
             Zoho Books
           </CardTitle>
           <CardDescription>
-            Pull live invoices, expenses, and bank balances from your Zoho Books org. Without
-            it, the dashboard shows data from FinAI's own ledger (built from AI tool calls).
+            Pull live invoices, expenses, and bank balances from your Zoho Books org. Without it,
+            the dashboard shows data from FinAI's own ledger (built from AI tool calls).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -468,7 +565,8 @@ function IntegrationsTab() {
                 <CheckCircle2 className="h-4 w-4 text-positive shrink-0 mt-0.5" />
                 <div className="flex-1 space-y-1">
                   <div className="text-[13px] text-fg">
-                    Connected to <span className="font-medium">{status.data.zohoOrgName ?? "Zoho org"}</span>
+                    Connected to{" "}
+                    <span className="font-medium">{status.data.zohoOrgName ?? "Zoho org"}</span>
                     {!status.data.ownConnection && (
                       <span className="text-fg-muted"> (via a teammate)</span>
                     )}
