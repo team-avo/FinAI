@@ -186,6 +186,33 @@ describe.skipIf(!process.env.DATABASE_URL)("journal entries in FinAI's own books
     );
   });
 
+  it("leaves YES to a forwarded invoice put to the same number after the entry", async () => {
+    await run("draftJournalEntry", {
+      narration: "Owner put in more capital",
+      lines: [
+        { account: "Capital Account", credit: 50000 },
+        { account: "Bank Account", debit: 50000 },
+      ],
+    });
+    const later = new Date(Date.now() + 1000);
+    const bill = (to: string) => ({
+      orgId,
+      type: "bill_record" as const,
+      sourceChannel: "email" as const,
+      payload: { notifiedNumbers: [to] },
+      createdAt: later,
+    });
+    const [ours] = await db
+      .insert(approvalQueue)
+      .values([bill("+919800000001"), bill("+919800000002")])
+      .returning();
+    expect(await answer("approve")).toBeNull();
+
+    // Someone else's bill doesn't get in the way.
+    await db.delete(approvalQueue).where(eq(approvalQueue.id, ours.id));
+    expect(await answer("approve")).toMatch(/^✅ Posted the journal/);
+  });
+
   it("only answers to the number that asked", async () => {
     await run("draftJournalEntry", topUpAndRides);
     expect(

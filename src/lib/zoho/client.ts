@@ -12,6 +12,8 @@ interface ZohoFetchOptions {
   skipOrgId?: boolean;
   /** Accept header. Defaults to application/json; set e.g. "application/pdf" for binary. */
   accept?: string;
+  /** A multipart body (file uploads) instead of `body`. */
+  form?: FormData;
 }
 
 /** A non-2xx Zoho response. `reason` is Zoho's own short message, when it sent one. */
@@ -63,10 +65,11 @@ async function attempt(
     method: options.method ?? "GET",
     headers: {
       Authorization: `Zoho-oauthtoken ${accessToken}`,
-      "Content-Type": "application/json",
+      // fetch sets the multipart boundary itself for a FormData body.
+      ...(options.form ? {} : { "Content-Type": "application/json" }),
       Accept: options.accept ?? "application/json",
     },
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    body: options.form ?? (options.body ? JSON.stringify(options.body) : undefined),
     cache: "no-store",
   });
 }

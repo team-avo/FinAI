@@ -4,6 +4,7 @@ import { adminRouter } from "./routers/admin";
 import { aggregateRouter } from "./routers/aggregate";
 import { approvalsRouter } from "./routers/approvals";
 import { bankRouter } from "./routers/bank";
+import { billInboxRouter } from "./routers/bill-inbox";
 import { briefingsRouter } from "./routers/briefings";
 import { contactsRouter } from "./routers/contacts";
 import { dashboardRouter } from "./routers/dashboard";
@@ -44,6 +45,7 @@ export const appRouter = router({
   briefings: briefingsRouter,
   zoho: zohoRouter,
   whatsapp: whatsappRouter,
+  billInbox: billInboxRouter,
   signups: signupsRouter,
   admin: adminRouter,
   home: homeRouter,

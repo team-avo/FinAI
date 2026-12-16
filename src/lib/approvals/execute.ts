@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { postExpenseRecord } from "@/lib/ai/tools";
+import { closeInboundEmail, parseBillPayload, recordApprovedBill } from "@/lib/bills/record";
 import type { approvalQueue } from "@/lib/db/schema";
 import { postJournalApproval } from "@/lib/journals/drafts";
 import { getFreshConnection } from "@/lib/zoho/auth";
@@ -79,17 +80,26 @@ export async function executeApproval(row: ApprovalRow): Promise<unknown> {
     return postJournalApproval(row);
   }
 
+  if (row.type === "bill_record") {
+    // A vendor invoice forwarded by email: record it in Zoho as a bill.
+    return recordApprovedBill(row);
+  }
+
   // Other approval types are not auto-executed yet; approving records the decision.
   return null;
 }
 
 /**
- * Reject-side cleanup for an invoice_send approval: void the Zoho draft so
- * rejected invoices don't linger in the ledger. Best-effort — callers log and
- * continue if it fails (a stray void-able draft is non-critical). No-op for
- * other approval types.
+ * Reject-side cleanup. For an invoice_send approval: void the Zoho draft so
+ * rejected invoices don't linger in the ledger. For a bill_record: drop the
+ * stored invoice file (nothing reached Zoho). Best-effort — callers log and
+ * continue if it fails. No-op for other approval types.
  */
 export async function voidApprovalInvoice(row: ApprovalRow): Promise<void> {
+  if (row.type === "bill_record") {
+    await closeInboundEmail(parseBillPayload(row).inboundEmailId, "discarded");
+    return;
+  }
   if (row.type !== "invoice_send") return;
   const p = invoiceSendPayloadSchema.parse(row.payload);
   const conn = await getFreshConnection(p.zohoConnectionId);

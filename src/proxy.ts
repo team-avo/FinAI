@@ -9,6 +9,7 @@ const PUBLIC_PATHS = [
   "/api/auth",
   "/api/trpc",
   "/api/whatsapp",
+  "/api/email/inbound",
   "/api/cron",
   "/api/ocr",
   "/api/ai",

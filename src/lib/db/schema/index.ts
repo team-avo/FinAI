@@ -1,6 +1,7 @@
 export * from "./ai";
 export * from "./attachments";
 export * from "./bank";
+export * from "./bill-inbox";
 export * from "./chart-of-accounts";
 export * from "./contacts";
 export * from "./dashboards";

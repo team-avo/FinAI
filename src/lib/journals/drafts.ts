@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { enqueueApproval } from "@/lib/approvals/enqueue";
 import { db } from "@/lib/db/client";
@@ -533,23 +533,31 @@ export async function resolvePendingJournalByText(args: {
     .limit(1);
   if (!journal) return null;
 
-  const newerInvoices = await db
-    .select({ payload: approvalQueue.payload })
+  // An invoice to send, or a forwarded vendor invoice, put to this number after
+  // the journal is what a YES answers: leave it to the invoice and bill paths.
+  const newer = await db
+    .select({ type: approvalQueue.type, payload: approvalQueue.payload })
     .from(approvalQueue)
     .where(
       and(
         eq(approvalQueue.orgId, args.orgId),
-        eq(approvalQueue.type, "invoice_send"),
+        inArray(approvalQueue.type, ["invoice_send", "bill_record"]),
         eq(approvalQueue.status, "pending"),
         gt(approvalQueue.createdAt, journal.createdAt),
       ),
     )
     .limit(20);
-  const invoiceWaiting = newerInvoices.some((r) => {
-    const to = (r.payload as { whatsappTo?: unknown } | null)?.whatsappTo;
-    return typeof to === "string" && normalizePhone(to) === from;
+  const somethingNewer = newer.some((r) => {
+    const p = r.payload as { whatsappTo?: unknown; notifiedNumbers?: unknown } | null;
+    if (r.type === "bill_record") {
+      return (
+        Array.isArray(p?.notifiedNumbers) &&
+        p.notifiedNumbers.some((n) => typeof n === "string" && normalizePhone(n) === from)
+      );
+    }
+    return typeof p?.whatsappTo === "string" && normalizePhone(p.whatsappTo) === from;
   });
-  if (invoiceWaiting) return null;
+  if (somethingNewer) return null;
 
   const actor = args.actor ?? "ai_whatsapp";
   return args.action === "approve" ? approve(journal, actor) : reject(journal, actor);
