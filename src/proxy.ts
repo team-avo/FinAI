@@ -45,22 +45,37 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // V1-only: the only authenticated *pages* are Approvals (invoice review) and
-  // Settings (connect Zoho). The marketing root and every hidden feature page
-  // bounce to Approvals. API routes (/api/*) are never redirected — they're the
-  // app's data plane (tRPC, the invoice-PDF route, Zoho connect/callback, etc.).
-  if (!pathname.startsWith("/api")) {
-    const isV1Page =
-      pathname === "/approvals" ||
-      pathname === "/settings" ||
-      pathname.startsWith("/approvals/") ||
-      pathname.startsWith("/settings/");
-    if (!isV1Page) {
-      return NextResponse.redirect(new URL("/approvals", req.url));
-    }
+  // Only the customer portal's pages are open: Home, Approvals, Settings and
+  // the read-only views of the books (clients, invoices, payments, bills,
+  // reports, FinAI's activity). The marketing root and the older feature pages
+  // (new-invoice forms, contacts, items…) bounce to the dashboard. API routes
+  // (/api/*) are never redirected — they're the app's data plane (tRPC, the
+  // invoice-PDF route, Zoho connect/callback, etc.).
+  if (!pathname.startsWith("/api") && !isPortalPage(pathname)) {
+    return NextResponse.redirect(new URL("/dashboard", req.url));
   }
 
   return NextResponse.next();
+}
+
+// Pages open exactly; sections also open their sub-pages (/clients/abc).
+const PORTAL_PAGES = new Set([
+  "/dashboard",
+  "/invoices",
+  "/payments",
+  "/expenses",
+  "/reports",
+  "/activity",
+]);
+// /admin is the FinAI team's portal; its pages check super-admin access
+// themselves and show everyone else a 404.
+const PORTAL_SECTIONS = ["/approvals", "/settings", "/clients", "/admin"];
+
+export function isPortalPage(pathname: string): boolean {
+  return (
+    PORTAL_PAGES.has(pathname) ||
+    PORTAL_SECTIONS.some((s) => pathname === s || pathname.startsWith(`${s}/`))
+  );
 }
 
 export const config = {

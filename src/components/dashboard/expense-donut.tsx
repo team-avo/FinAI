@@ -55,7 +55,7 @@ export function ExpenseDonut({ data }: { data: DataItem[] }) {
               border: "1px solid var(--color-border)",
               borderRadius: 6,
               fontSize: 12,
-              fontFamily: "var(--font-geist-mono)",
+              fontFamily: "var(--font-mono)",
               color: "var(--color-fg)",
             }}
             formatter={(v) => [formatINR(Number(v ?? 0)), ""] as [string, string]}

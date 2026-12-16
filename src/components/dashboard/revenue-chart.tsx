@@ -37,12 +37,12 @@ export function RevenueChart({ data }: { data: DataPoint[] }) {
         />
         <XAxis
           dataKey="month"
-          tick={{ fontSize: 11, fill: "var(--color-fg-muted)", fontFamily: "var(--font-geist-mono)" }}
+          tick={{ fontSize: 11, fill: "var(--color-fg-muted)", fontFamily: "var(--font-mono)" }}
           axisLine={false}
           tickLine={false}
         />
         <YAxis
-          tick={{ fontSize: 11, fill: "var(--color-fg-muted)", fontFamily: "var(--font-geist-mono)" }}
+          tick={{ fontSize: 11, fill: "var(--color-fg-muted)", fontFamily: "var(--font-mono)" }}
           axisLine={false}
           tickLine={false}
           tickFormatter={(v) => formatINR(v, { compact: true })}
@@ -54,7 +54,7 @@ export function RevenueChart({ data }: { data: DataPoint[] }) {
             border: "1px solid var(--color-border)",
             borderRadius: 6,
             fontSize: 12,
-            fontFamily: "var(--font-geist-mono)",
+            fontFamily: "var(--font-mono)",
             color: "var(--color-fg)",
           }}
           cursor={{ fill: "rgba(255,255,255,0.03)" }}

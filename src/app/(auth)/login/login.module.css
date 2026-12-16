@@ -1,0 +1,105 @@
+/* Sign-in and invite pages. The whole app now uses the landing page's
+   WhatsApp palette (src/app/globals.css), so only the page itself is set here. */
+.theme {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+/* Same green as the landing page's "Sign in" buttons. */
+.submit {
+  font-weight: 700;
+  background-image: linear-gradient(135deg, #25d366, #00a884 55%, #008069);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 10px 30px -10px rgba(37, 211, 102, 0.8);
+}
+
+.submit:hover {
+  filter: brightness(1.08);
+}
+
+/* ───── Sign-in page: heading half ───── */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in oklch, var(--color-brand) 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-brand) 8%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+}
+
+.pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-brand);
+  box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.6);
+  animation: pulse 2s ease-out infinite;
+}
+
+@keyframes pulse {
+  70% {
+    box-shadow: 0 0 0 8px rgba(37, 211, 102, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 211, 102, 0);
+  }
+}
+
+.heading {
+  margin: 20px 0 0;
+  font-weight: 800;
+  font-size: clamp(34px, 4.6vw, 68px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  color: var(--color-fg);
+  text-wrap: balance;
+}
+
+/* The landing page's shimmering green-to-blue words. */
+.glow {
+  background: linear-gradient(100deg, #fff 0%, #25d366 25%, #00a884 45%, #53bdeb 70%, #fff 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 8s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -220% 0;
+  }
+}
+
+/* ───── Sign-in page: form half ───── */
+@media (min-width: 1024px) {
+  .formSide {
+    border-left: 1px solid color-mix(in oklch, var(--color-border) 70%, transparent);
+    background: color-mix(in oklch, var(--color-bg-elevated) 55%, transparent);
+    backdrop-filter: blur(6px);
+  }
+}
+
+/* Bigger fields and button than the app's compact default. */
+.field {
+  height: 44px;
+  font-size: 15px;
+}
+
+.submit.big {
+  height: 46px;
+  font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse,
+  .glow {
+    animation: none;
+  }
+}

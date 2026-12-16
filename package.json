@@ -20,6 +20,7 @@
     "db:seed": "tsx --env-file=.env.local scripts/seed-demo-users.ts",
     "db:seed:demo": "tsx --env-file=.env.local scripts/seed-demo-data.ts",
     "db:seed:prod": "tsx scripts/seed-demo-users.ts",
+    "admin:grant": "tsx --env-file-if-exists=.env.local scripts/grant-super-admin.ts",
     "whatsapp:link-senders": "tsx scripts/link-whatsapp-senders.ts"
   },
   "dependencies": {

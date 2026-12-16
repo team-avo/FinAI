@@ -1,30 +1,33 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
- * FinAI design tokens — dark-first, brand violet accent.
- * Tailwind v4 maps these to utilities automatically.
+ * FinAI design tokens: WhatsApp's dark-mode palette, the same as the
+ * landing page and the admin portal (#0b141a / #111b21 / #202c33 greys,
+ * #25d366 and #00a884 greens, #53bdeb blue). Tailwind v4 maps these to
+ * utilities automatically.
  * ------------------------------------------------------------------ */
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, "JetBrains Mono", monospace;
+  --font-sans: var(--font-app-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-app-mono), ui-monospace, "JetBrains Mono", monospace;
 
-  --color-bg: oklch(0.145 0 0);              /* zinc-950ish */
-  --color-bg-elevated: oklch(0.18 0 0);      /* zinc-900 card */
-  --color-bg-subtle: oklch(0.21 0 0);        /* zinc-850 hover */
-  --color-border: oklch(0.27 0 0);           /* zinc-800 */
-  --color-border-strong: oklch(0.34 0 0);    /* zinc-700 */
-  --color-fg: oklch(0.985 0 0);              /* zinc-50 */
-  --color-fg-muted: oklch(0.7 0 0);          /* zinc-400 */
-  --color-fg-subtle: oklch(0.5 0 0);         /* zinc-500/600 */
+  --color-bg: #0b141a;
+  --color-bg-elevated: #111b21;              /* cards */
+  --color-bg-subtle: #1a262d;                /* hover, wells */
+  --color-border: #233138;
+  --color-border-strong: #33444d;
+  --color-fg: #e9edef;
+  --color-fg-muted: #aebac1;
+  --color-fg-subtle: #8696a0;
 
-  --color-accent: oklch(0.66 0.215 304);     /* brand violet #B45CFF */
-  --color-accent-muted: oklch(0.57 0.22 303); /* deep violet #8B3DFF */
-  --color-accent-fg: oklch(0.99 0 0);        /* white text on violet */
+  --color-accent: #00a884;                   /* WhatsApp green */
+  --color-accent-muted: #008069;
+  --color-accent-fg: #ffffff;
+  --color-brand: #25d366;                    /* the bright green, for text and glows */
 
-  --color-positive: oklch(0.78 0.18 152);    /* emerald-400 */
+  --color-positive: #25d366;
   --color-negative: oklch(0.7 0.21 17);      /* rose-400 */
   --color-warning: oklch(0.83 0.17 80);      /* amber-400 */
-  --color-info: oklch(0.78 0.13 230);        /* sky-400 */
+  --color-info: #53bdeb;
 
   --radius-sm: 0.25rem;
   --radius: 0.375rem;
@@ -102,6 +105,20 @@
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.6 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
     mix-blend-mode: screen;
   }
+}
+
+/* Cards, as on the landing page: a faint top-to-bottom sheen. */
+@utility bg-surface {
+  background-color: #111b21;
+  background-image: linear-gradient(180deg, #15232b, #0f191f);
+}
+
+/* The landing page's green button fill. */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, #25d366, #00a884 55%, #008069);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 8px 24px -12px rgba(37, 211, 102, 0.85);
 }
 
 /* ------------------------------------------------------------------

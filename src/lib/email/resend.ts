@@ -63,13 +63,7 @@ export async function sendInvoiceEmail({
   });
 }
 
-export async function sendMagicLinkEmail({
-  to,
-  url,
-}: {
-  to: string;
-  url: string;
-}) {
+export async function sendMagicLinkEmail({ to, url }: { to: string; url: string }) {
   return getResend().emails.send({
     from: FROM,
     to,
@@ -80,7 +74,7 @@ export async function sendMagicLinkEmail({
         <p style="font-size: 14px; color: #555;">Click the link below to sign in:</p>
         <a
           href="${url}"
-          style="display: inline-block; background: #8B3DFF; color: #fff; font-weight: 600; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-size: 14px; margin: 16px 0;"
+          style="display: inline-block; background: #00a884; color: #fff; font-weight: 600; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-size: 14px; margin: 16px 0;"
         >
           Sign in to FinAI
         </a>
@@ -121,7 +115,7 @@ export async function sendInviteEmail({
         </p>
         <a
           href="${url}"
-          style="display: inline-block; background: #8B3DFF; color: #fff; font-weight: 600; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-size: 14px; margin: 16px 0;"
+          style="display: inline-block; background: #00a884; color: #fff; font-weight: 600; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-size: 14px; margin: 16px 0;"
         >
           Accept invitation
         </a>
@@ -131,4 +125,74 @@ export async function sendInviteEmail({
       </div>
     `,
   });
+}
+
+/** Whether email can be sent at all (a Resend API key is configured). */
+export function emailConfigured(): boolean {
+  return !!process.env.RESEND_API_KEY;
+}
+
+/** Names and company names come from a public form, so escape them for HTML. */
+function escapeHtml(s: string): string {
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
+  );
+}
+
+/**
+ * Tell a company its FinAI sign-up was approved, with the link to set the
+ * owner's password. Never throws: reports whether it went out, so the admin
+ * portal can offer the link to copy when email isn't set up or fails.
+ */
+export async function sendApprovalEmail({
+  to,
+  contactName,
+  companyName,
+  url,
+  expiresAt,
+}: {
+  to: string;
+  contactName: string;
+  companyName: string;
+  url: string;
+  expiresAt: Date;
+}): Promise<{ sent: true } | { sent: false; reason: string }> {
+  if (!emailConfigured()) return { sent: false, reason: "Email isn't set up (no RESEND_API_KEY)." };
+  const first = escapeHtml(contactName.trim().split(/\s+/)[0] || "there");
+  const company = escapeHtml(companyName);
+  const until = expiresAt.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Kolkata",
+  });
+  try {
+    const { error } = await getResend().emails.send({
+      from: FROM,
+      to,
+      subject: `You're approved: welcome to FinAI, ${companyName}`,
+      html: `
+      <div style="font-family: -apple-system, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 28px 24px; color: #111b21;">
+        <p style="font-size: 20px; font-weight: 700; margin: 0 0 20px;">Fin<span style="color: #00a884;">AI</span></p>
+        <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 12px;">You're in, ${first}!</h2>
+        <p style="font-size: 15px; line-height: 1.55; color: #3b4a54; margin: 0 0 8px;">
+          We've reviewed and approved <strong>${company}</strong>'s FinAI account.
+        </p>
+        <p style="font-size: 15px; line-height: 1.55; color: #3b4a54; margin: 0;">
+          Set your password to sign in. Your dashboard will walk you through connecting Zoho Books and WhatsApp.
+        </p>
+        <a href="${url}" style="display: inline-block; margin: 22px 0; padding: 12px 22px; border-radius: 10px; background: #00a884; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none;">
+          Set your password
+        </a>
+        <p style="font-size: 12.5px; line-height: 1.5; color: #667781; margin: 0;">
+          This link is for ${escapeHtml(to)} and works until ${until}. If you didn't sign up for FinAI, you can ignore this email.
+        </p>
+      </div>
+    `,
+    });
+    if (error) return { sent: false, reason: error.message };
+    return { sent: true };
+  } catch (err) {
+    return { sent: false, reason: err instanceof Error ? err.message : "Email failed to send." };
+  }
 }

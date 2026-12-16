@@ -1,33 +1,794 @@
-"use client";
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  BadgeCheck,
+  Ban,
+  BookOpenCheck,
+  Camera,
+  ChartPie,
+  Check,
+  CheckCheck,
+  EllipsisVertical,
+  FileCheck,
+  FileText,
+  Landmark,
+  MessageCircle,
+  Mic,
+  Paperclip,
+  Phone,
+  ScanLine,
+  ShieldCheck,
+  Smile,
+  Sparkles,
+  UserCheck,
+  Video,
+} from "lucide-react";
+import { IBM_Plex_Mono, Schibsted_Grotesk } from "next/font/google";
+import Image from "next/image";
+import Link from "next/link";
+import { ChatDemo } from "./chat-demo";
+import s from "./landing.module.css";
+import { LandingEffects } from "./landing-effects";
+import { PlanCards, SignupButton, SignupProvider } from "./signup";
 
-import { useEffect } from "react";
+const sans = Schibsted_Grotesk({
+  subsets: ["latin"],
+  variable: "--l-sans",
+  display: "swap",
+});
 
-const CSS = "/* Clean grotesque, violet, light<->dark sandwich. Hero + final CTA are always-dark bands; content follows the theme.\n   Signature: a Spade-style \"blueprint\" demo (message -> JSON -> journal entry) on a faint grid. */\n.finai{\n  --bg:#0B0714; --bg-2:#120C20; --surface:#17102A; --surface-2:#1E1540;\n  --fg:#F3EEFC; --muted:#AEA2CC; --faint:#776B9A;\n  --violet:#B45CFF; --violet-br:#CFA0FF; --violet-dp:#8B3DFF;\n  --mint:#49E8AB;\n  --line:#271d45; --line-2:#3a2858;\n  --glow:rgba(180,92,255,.5);\n  --amb-a:rgba(139,61,255,.40); --amb-b:rgba(180,92,255,.22);\n  --maxw:1140px;\n  --disp:'Schibsted Grotesk', system-ui, sans-serif;\n  --body:'Schibsted Grotesk', system-ui, sans-serif;\n  --mono:'IBM Plex Mono', ui-monospace, monospace;\n  color-scheme:dark;\n}\n@media (prefers-color-scheme:light){ .finai:not([data-theme=\"dark\"]){\n  --bg:#FBF9FF; --bg-2:#F2ECFF; --surface:#FFFFFF; --surface-2:#F7F2FF;\n  --fg:#190E30; --muted:#574C74; --faint:#8E84AC;\n  --violet:#8B3DFF; --violet-br:#6D28D9; --violet-dp:#6D28D9;\n  --mint:#0E9E73;\n  --line:#EBE2FB; --line-2:#DBCFF5;\n  --glow:rgba(139,61,255,.22);\n  --amb-a:rgba(139,61,255,.10); --amb-b:rgba(180,92,255,.07);\n  color-scheme:light;\n}}\n.finai[data-theme=\"light\"]{\n  --bg:#FBF9FF; --bg-2:#F2ECFF; --surface:#FFFFFF; --surface-2:#F7F2FF;\n  --fg:#190E30; --muted:#574C74; --faint:#8E84AC;\n  --violet:#8B3DFF; --violet-br:#6D28D9; --violet-dp:#6D28D9;\n  --mint:#0E9E73;\n  --line:#EBE2FB; --line-2:#DBCFF5;\n  --glow:rgba(139,61,255,.22);\n  --amb-a:rgba(139,61,255,.10); --amb-b:rgba(180,92,255,.07);\n  color-scheme:light;\n}\n\n*,*::before,*::after{box-sizing:border-box}\nhtml{scroll-behavior:smooth}\n.finai{margin:0;min-height:100vh;position:relative;isolation:isolate;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}\n\nh1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.04;letter-spacing:-.03em;margin:0;text-wrap:balance}\np{margin:0}\na{color:inherit;text-decoration:none}\n.wrap{max-width:var(--maxw);margin-inline:auto;padding-inline:22px}\n.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}\n.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--violet-br)}\n.lead{font-size:clamp(17px,2vw,20px);color:var(--muted);line-height:1.6;max-width:58ch}\n.vio{color:var(--violet-br)}\n\n/* always-dark band: re-scope tokens so content inside stays dark in any theme */\n.band-dark{\n  --bg:#0B0714; --surface:#17102A; --surface-2:#1E1540;\n  --fg:#F3EEFC; --muted:#C3B6E0; --faint:#8E82B4;\n  --violet-br:#CFA0FF; --line:#271d45; --line-2:#3a2a5e;\n  position:relative;color:var(--fg);\n  background:radial-gradient(60vw 60vh at 82% -12%, rgba(139,61,255,.42), transparent 60%),\n            radial-gradient(50vw 50vh at 10% 110%, rgba(124,58,237,.28), transparent 60%), #0B0714;\n}\n.alt{background:var(--bg-2)}\n\n/* nav */\n.prog{position:fixed;top:0;left:0;height:3px;width:0;z-index:60;background:linear-gradient(90deg,var(--violet-dp),var(--violet-br));box-shadow:0 0 14px var(--glow)}\n.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}\n.nav.on{background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(12px) saturate(1.3);border-color:var(--line)}\n.nav-in{display:flex;align-items:center;justify-content:space-between;padding-block:14px;gap:12px}\n.nav-right{display:flex;align-items:center;gap:10px}\n.brand{display:flex;align-items:center;gap:11px;font-family:var(--disp);font-weight:800;font-size:20px;letter-spacing:-.02em;color:var(--fg)}\n.mark{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;background:linear-gradient(145deg,var(--violet),var(--violet-dp));box-shadow:0 8px 22px -8px var(--glow)}\n.themebtn{width:40px;height:40px;border-radius:999px;border:1.5px solid var(--line-2);background:transparent;color:var(--fg);display:grid;place-items:center;cursor:pointer;transition:border-color .2s,color .2s,transform .2s}\n.themebtn:hover{border-color:var(--violet);color:var(--violet-br);transform:translateY(-1px)}\n.themebtn svg{width:18px;height:18px}\n.nav-light .brand{color:#F3EEFC}\n.nav-light .themebtn{color:#F3EEFC;border-color:rgba(255,255,255,.26)}\n.nav-light.on{background:rgba(11,7,20,.7);border-color:rgba(255,255,255,.08)}\n.btn{font-family:var(--disp);font-weight:700;font-size:15px;border:0;border-radius:999px;padding:13px 22px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .2s cubic-bezier(.2,.9,.3,1.5),box-shadow .2s,background .2s,color .2s}\n.btn-p{color:#1a0b2e;background:linear-gradient(145deg,#F0DEFF,var(--violet-br));box-shadow:0 10px 30px -10px var(--glow)}\n.btn-p:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 18px 40px -12px var(--glow)}\n.btn-g{color:var(--fg);border:1.5px solid var(--line-2);background:transparent}\n.btn-g:hover{border-color:var(--violet);color:var(--violet-br);transform:translateY(-2px)}\n.nav .btn{padding:10px 18px;font-size:14px}\n\n/* HERO */\n.hero{padding-top:clamp(36px,5vw,66px);padding-bottom:clamp(50px,8vw,96px)}\n.hero-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:48px;align-items:center}\n@media(max-width:860px){.hero-grid{grid-template-columns:1fr;gap:34px}}\n.hero h1{font-weight:800;font-size:clamp(46px,8.6vw,100px);letter-spacing:-.04em;line-height:.98}\n.hero .lead{margin-top:24px;max-width:40ch}\n.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}\n.underline-note{margin-top:22px;font-family:var(--mono);font-size:12.5px;color:var(--faint);letter-spacing:.02em}\n/* hand-drawn scribble underline */\n.scribble{position:relative;display:inline-block;color:var(--violet-br)}\n.scribble .uline{position:absolute;left:-2%;bottom:-.14em;width:104%;height:.34em;overflow:visible}\n.scribble .uline path{fill:none;stroke:var(--violet);stroke-width:4;stroke-linecap:round}\n.anim .scribble .uline path{stroke-dasharray:340;stroke-dashoffset:340}\n.anim .scribble.drawn .uline path{transition:stroke-dashoffset 1s ease .35s;stroke-dashoffset:0}\n\n.phone{position:relative;width:min(330px,84vw);margin-inline:auto;padding:13px;border-radius:38px;background:linear-gradient(170deg,var(--surface-2),var(--surface));border:1px solid var(--line-2);box-shadow:0 40px 90px -40px rgba(8,2,20,.7), 0 0 60px -20px var(--glow)}\n.phone-top{display:flex;align-items:center;gap:10px;padding:6px 8px 14px}\n.wa{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,var(--violet),var(--violet-dp))}\n.wa-name{font-weight:700;font-size:14px}\n.wa-sub{font-size:11px;color:var(--mint);margin-top:-2px;font-family:var(--mono)}\n.chat{display:flex;flex-direction:column;gap:10px;padding:8px;border-radius:22px;background:radial-gradient(120% 80% at 50% 0,color-mix(in srgb,var(--violet) 16%,transparent),transparent 70%)}\n.msg{max-width:85%;padding:10px 14px;border-radius:17px;font-size:14px;line-height:1.45}\n.msg.them{align-self:flex-start;background:var(--surface);border:1px solid var(--line-2);border-bottom-left-radius:5px;color:var(--fg)}\n.msg.me{align-self:flex-end;color:#1a0b2e;background:linear-gradient(145deg,#EEDCFF,var(--violet-br));border-bottom-right-radius:5px;font-weight:500}\n.msg.them b{color:var(--violet-br)}\n.msg .amt{font-family:var(--mono);font-weight:700}\n.msg .pic{height:52px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--muted);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--violet) 16%,transparent),color-mix(in srgb,var(--violet) 16%,transparent) 9px,transparent 9px,transparent 18px);border:1px solid var(--line-2)}\n.tick{color:var(--violet-dp)}\n\n/* LOGOS */\n.logos{padding-block:clamp(44px,6vw,70px)}\n.logos-cap{text-align:center;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}\n.logo-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:clamp(22px,4vw,48px);margin-top:26px}\n.logo-row span{font-family:var(--disp);font-weight:700;font-size:clamp(16px,2vw,21px);letter-spacing:-.01em;color:var(--muted);opacity:.85;transition:color .2s,opacity .2s}\n.logo-row span:hover{color:var(--fg);opacity:1}\n\n/* BLUEPRINT DEMO */\n.demo{padding-block:clamp(60px,9vw,120px)}\n.demo .intro{max-width:60ch}\n.demo .intro h2{font-weight:700;font-size:clamp(30px,5vw,54px);letter-spacing:-.03em;margin-top:14px}\n.demo .intro .lead{margin-top:16px}\n.blueprint{position:relative;margin-top:clamp(36px,5vw,52px);border:1px solid var(--line-2);border-radius:26px;padding:clamp(22px,3.4vw,40px);overflow:hidden;\n  background-color:var(--surface);\n  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);\n  background-size:30px 30px}\n.blueprint::after{content:\"\";position:absolute;inset:0;pointer-events:none;background:radial-gradient(90% 70% at 50% 40%,transparent,var(--surface) 92%)}\n.bp-stage{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:clamp(10px,1.6vw,20px);align-items:center}\n@media(max-width:820px){.bp-stage{grid-template-columns:1fr;gap:12px}}\n.bp-node{background:var(--surface-2);border:1px solid var(--line-2);border-radius:16px;padding:16px 16px 18px;box-shadow:0 20px 50px -34px rgba(8,2,20,.6)}\n.bp-lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--violet-br);margin-bottom:12px}\n.bp-msg .b{font-size:14px;line-height:1.4;background:var(--surface);border:1px solid var(--line-2);border-radius:13px;border-bottom-left-radius:4px;padding:10px 13px}\n.bp-msg .amt{font-family:var(--mono);font-weight:700}\n.bp-json{font-family:var(--mono);font-size:12.5px;line-height:1.7;color:var(--muted);white-space:pre;overflow-x:auto}\n.bp-json .k{color:var(--violet-br)}.bp-json .n{color:var(--mint)}.bp-json .s{color:var(--fg)}\n.bp-row{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:7px 0;border-bottom:1px dashed var(--line-2)}\n.bp-row:last-child{border-bottom:0}\n.bp-row .dc{font-family:var(--mono);font-weight:700;font-size:11px}\n.bp-row .dc.d{color:var(--mint)}.bp-row .dc.c{color:var(--violet-br)}\n.bp-row .amt{font-family:var(--mono);font-weight:700}\n.bp-bal{margin-top:8px;font-family:var(--mono);font-weight:700;font-size:11.5px;color:var(--mint);text-align:right}\n.bp-arrow{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--violet)}\n.bp-arrow .t{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--violet-br)}\n.bp-arrow svg{width:26px;height:26px}\n@media(max-width:820px){.bp-arrow{transform:rotate(90deg);margin-block:2px}}\n.demo-cap{text-align:center;font-family:var(--mono);font-size:12.5px;color:var(--faint);margin-top:28px}\n.anim .buildseq [data-step]{opacity:0;transform:translateY(12px) scale(.98)}\n.anim .buildseq.go [data-step]{animation:pop .55s cubic-bezier(.2,.9,.3,1.5) forwards}\n@keyframes pop{to{opacity:1;transform:none}}\n\n/* PROBLEM */\n.problem{padding-block:clamp(66px,10vw,132px)}\n.prob-title{font-weight:700;font-size:clamp(34px,5.8vw,62px);letter-spacing:-.035em;line-height:1.04;max-width:16ch;margin-top:20px}\n.problem .lead{margin-top:20px}\n.lag{max-width:720px;margin-top:clamp(44px,6vw,62px)}\n.lag-ends{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:12px;color:var(--faint);margin-bottom:16px}\n.lag-ends .live{color:var(--violet-br)}\n.lag-track{position:relative;height:4px;background:var(--line-2);border-radius:4px}\n.lag-fill{position:absolute;left:0;top:0;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--violet-dp),var(--violet-br))}\n.lag-knob{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:var(--violet-br);box-shadow:0 0 0 5px color-mix(in srgb,var(--violet) 22%,transparent),0 6px 16px -4px var(--glow)}\n.lag-knob b{position:absolute;top:-33px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--mono);font-weight:700;font-size:11px;color:var(--fg);background:var(--surface);border:1px solid var(--line-2);padding:3px 9px;border-radius:999px}\n.anim .lag-fill,.anim .lag-knob{transition:width 1.3s cubic-bezier(.2,.8,.2,1),left 1.3s cubic-bezier(.2,.8,.2,1)}\n.lag.go .lag-fill{width:100%}\n.lag.go .lag-knob{left:100%}\n.lag-cap{font-family:var(--mono);font-size:12.5px;color:var(--faint);margin-top:26px}\n.pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,5vw,52px);margin-top:clamp(48px,6vw,66px);border-top:1px solid var(--line);padding-top:38px}\n@media(max-width:700px){.pstats{grid-template-columns:1fr;gap:30px}}\n.pstat .pk{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--violet-br);margin-bottom:12px}\n.pstat .n{font-family:var(--disp);font-weight:700;font-size:clamp(40px,5.4vw,58px);color:var(--fg);line-height:1;letter-spacing:-.03em}\n.pstat .l{color:var(--muted);font-size:14.5px;margin-top:12px;max-width:24ch}\n\n/* FEATURES */\n.feat{padding-block:clamp(60px,9vw,120px)}\n.feat-grid{display:grid;grid-template-columns:.82fr 1.18fr;gap:clamp(30px,6vw,80px);align-items:start}\n@media(max-width:860px){.feat-grid{grid-template-columns:1fr;gap:28px}}\n.feat-head{position:sticky;top:16vh;align-self:start}\n@media(max-width:860px){.feat-head{position:static}}\n.feat-head h2{font-weight:700;font-size:clamp(30px,4.8vw,52px);letter-spacing:-.03em}\n.feat-list{display:flex;flex-direction:column}\n.fitem{display:grid;grid-template-columns:auto 1fr;gap:22px;padding:30px 0;border-top:1px solid var(--line);align-items:start}\n.fitem:last-child{border-bottom:1px solid var(--line)}\n.fitem .idx{font-family:var(--mono);font-size:13px;color:var(--violet);padding-top:6px}\n.fitem h3{font-family:var(--disp);font-weight:700;font-size:clamp(22px,3vw,29px);letter-spacing:-.02em;transition:color .2s}\n.fitem p{color:var(--muted);font-size:15.5px;margin-top:8px;max-width:48ch}\n.fitem .cmd{margin-top:14px;font-family:var(--mono);font-size:13px;color:var(--faint);background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:9px 13px;display:inline-block;max-width:100%}\n.fitem .cmd b{color:var(--mint)}\n.fitem:hover h3{color:var(--violet-br)}\n\n/* PRICING */\n.pricing{padding-block:clamp(60px,9vw,120px)}\n.pricing .intro{text-align:center;max-width:52ch;margin-inline:auto}\n.pricing .intro h2{font-weight:700;font-size:clamp(30px,4.8vw,52px);letter-spacing:-.03em;margin-top:14px}\n.pricing .intro .lead{margin-inline:auto;margin-top:16px}\n.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:clamp(40px,6vw,58px);align-items:stretch}\n@media(max-width:860px){.tiers{grid-template-columns:1fr;max-width:420px;margin-inline:auto}}\n.tier{background:var(--surface);border:1px solid var(--line-2);border-radius:22px;padding:28px 26px;display:flex;flex-direction:column;gap:16px}\n.tier.feature{border:1.5px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(160deg,var(--violet),var(--violet-dp)) border-box;box-shadow:0 34px 80px -40px var(--glow);position:relative}\n.ribbon{position:absolute;top:-12px;left:50%;transform:translateX(-50%);white-space:nowrap;background:linear-gradient(145deg,var(--violet),var(--violet-dp));color:#fff;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:5px 13px;border-radius:999px;box-shadow:0 8px 20px -8px var(--glow)}\n.tier .tname{font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:-.02em}\n.tier .price{display:flex;align-items:baseline;gap:7px}\n.tier .price .amt{font-family:var(--disp);font-weight:800;font-size:clamp(40px,5vw,50px);letter-spacing:-.03em}\n.tier .price .per{font-family:var(--mono);font-size:13px;color:var(--faint)}\n.tier .desc{color:var(--muted);font-size:14px;margin-top:-6px}\n.tier ul{list-style:none;padding:0;margin:4px 0 0;display:flex;flex-direction:column;gap:11px}\n.tier li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;color:var(--fg)}\n.tier li svg{flex:none;width:17px;height:17px;color:var(--violet);margin-top:3px}\n.tier .btn{width:100%;justify-content:center;margin-top:auto}\n.price-note{text-align:center;font-family:var(--mono);font-size:12.5px;color:var(--faint);margin-top:28px}\n\n/* PAYOFF */\n.payoff{padding-block:clamp(70px,10vw,140px);text-align:center}\n.payoff h2{font-weight:700;font-size:clamp(28px,4.8vw,48px);letter-spacing:-.03em;max-width:18ch;margin-inline:auto}\n.payoff .lead{margin:16px auto 0;max-width:44ch}\n.pnums{display:grid;grid-template-columns:repeat(3,1fr);margin-top:clamp(44px,6vw,62px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}\n@media(max-width:700px){.pnums{grid-template-columns:1fr}}\n.pnum{padding:clamp(30px,4vw,46px) clamp(16px,2.6vw,30px)}\n.pnum+.pnum{border-left:1px solid var(--line)}\n@media(max-width:700px){.pnum+.pnum{border-left:0;border-top:1px solid var(--line)}}\n.pnum .pk{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--violet-br);margin-bottom:18px}\n.pnum .big{font-family:var(--disp);font-weight:600;font-size:clamp(52px,8.6vw,92px);line-height:.9;color:var(--fg);letter-spacing:-.04em;font-variant-numeric:tabular-nums}\n.pnum .l{color:var(--muted);font-size:14px;margin-top:18px;max-width:18ch;margin-inline:auto}\n.note{color:var(--faint);font-size:12.5px;margin-top:34px;font-family:var(--mono)}\n\n/* FINAL CTA */\n.final{position:relative;margin:clamp(20px,4vw,40px) 18px;border-radius:30px;overflow:hidden;background:linear-gradient(150deg,var(--violet-dp),#5a24c7 55%,#36129a);padding-block:clamp(64px,10vw,120px);text-align:center;color:#fff}\n.final::before{content:\"\";position:absolute;inset:0;opacity:.5;background:radial-gradient(40vw 40vh at 80% 0,rgba(244,224,255,.34),transparent 60%)}\n.final>div{position:relative}\n.final h2{font-weight:800;font-size:clamp(34px,6.2vw,72px);letter-spacing:-.04em;color:#fff;line-height:1}\n.final h2 .vio{color:#E9D0FF}\n.final .lead{color:#EEE1FF;margin:22px auto 0;max-width:46ch}\n.final .cta-row{justify-content:center;margin-top:34px}\n\n.footer{padding-block:38px}\n.footer-in{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;color:var(--faint);font-size:13.5px}\n.footer .brand{font-size:17px}\n\n.anim .rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}\n.anim .rv.in{opacity:1;transform:none}\n.anim .rv.d1{transition-delay:.09s}.anim .rv.d2{transition-delay:.18s}.anim .rv.d3{transition-delay:.27s}\n\n@media (prefers-reduced-motion:reduce){\n  html{scroll-behavior:auto}\n  .anim .rv{opacity:1;transform:none;transition:none}\n  .anim .buildseq [data-step]{opacity:1;transform:none;animation:none}\n  .anim .scribble .uline path{transition:none}\n}\n:focus-visible{outline:3px solid var(--violet);outline-offset:3px;border-radius:7px}\n::selection{background:var(--violet);color:#fff}";
+const mono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--l-mono",
+  display: "swap",
+});
 
-const MARKUP = "<div class=\"finai\">\n<div class=\"prog\" id=\"prog\" aria-hidden=\"true\"></div>\n\n<div class=\"nav\" id=\"nav\">\n  <div class=\"wrap nav-in\">\n    <div class=\"brand\"><span class=\"mark\">Fi</span>FinAI</div>\n    <div class=\"nav-right\">\n      <button class=\"themebtn\" id=\"themebtn\" type=\"button\" aria-label=\"Toggle light and dark\">\n        <svg id=\"ic-sun\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"4.2\"/><path d=\"M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19\"/></svg>\n        <svg id=\"ic-moon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" hidden><path d=\"M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z\"/></svg>\n      </button>\n      <a class=\"btn btn-p\" href=\"/login\">Start free</a>\n    </div>\n  </div>\n</div>\n\n<!-- HERO (always dark) -->\n<header class=\"band-dark hero\">\n  <div class=\"wrap hero-grid\">\n    <div>\n      <div class=\"eyebrow rv in\">Accounting \u00b7 reimagined for India</div>\n      <h1 class=\"rv in d1\" style=\"margin-top:18px\">Books that<br><span class=\"scribble\">keep themselves.<svg class=\"uline\" viewBox=\"0 0 320 20\" preserveAspectRatio=\"none\"><path d=\"M4 13 C 70 4, 130 19, 190 9 S 300 5, 316 12\"/></svg></span></h1>\n      <p class=\"lead rv in d2\">Run your business on WhatsApp. Snap a bill, send a voice note, type a line \u2014 FinAI reads it and keeps real, GST-ready books. No app to learn. No data entry. No month-end panic.</p>\n      <div class=\"cta-row rv in d3\">\n        <a class=\"btn btn-p\" href=\"/login\">Start free\n          <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a>\n        <a class=\"btn btn-g\" href=\"#watch\">See it work</a>\n        <a class=\"btn btn-g\" href=\"/explainer\">For investors</a>\n      </div>\n      <div class=\"underline-note rv in d3\">// you already know how to use it \u2014 it's just a chat</div>\n    </div>\n    <div class=\"phone rv in d2\">\n      <div class=\"phone-top\">\n        <div class=\"wa\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M8 9c0-.6.4-1 1-1 .4 0 .7.2.9.6l.7 1.5c.1.3.1.6-.1.8l-.5.6c.6 1 1.4 1.8 2.4 2.4l.6-.5c.2-.2.5-.2.8-.1l1.5.7c.4.2.6.5.6.9 0 .6-.4 1-1 1A6.9 6.9 0 0 1 8 9Z\"/></svg></div>\n        <div><div class=\"wa-name\">FinAI</div><div class=\"wa-sub\">online \u00b7 your accountant</div></div>\n      </div>\n      <div class=\"chat\">\n        <div class=\"msg me\">Paid <span class=\"amt\">\u20b93,200</span> to Sharma Electric for office lights</div>\n        <div class=\"msg them\">Logged <span class=\"amt\">\u20b93,200</span> \u2014 Utilities, 18% GST. On your books <span class=\"tick\">\u2713\u2713</span></div>\n        <div class=\"msg me\"><div class=\"pic\">bill-chaipoint.jpg</div></div>\n        <div class=\"msg them\">That's <span class=\"amt\">\u20b98,500</span> to Chai Point. Over \u20b95,000 \u2014 sent to you to approve.</div>\n        <div class=\"msg me\">what's my profit this month?</div>\n        <div class=\"msg them\"><b class=\"amt\">\u20b92.4L</b> so far \u2014 \u20b99.1L in, \u20b96.7L out.</div>\n      </div>\n    </div>\n  </div>\n</header>\n\n<!-- LOGOS -->\n<section class=\"logos\">\n  <div class=\"wrap\">\n    <p class=\"logos-cap rv\">Built on the rails you already trust</p>\n    <div class=\"logo-row rv d1\">\n      <span>WhatsApp</span><span>Meta Cloud API</span><span>Gemini</span><span>Groq</span><span>Zoho&nbsp;Books</span><span>GSTN</span><span>UPI</span>\n    </div>\n  </div>\n</section>\n\n<!-- BLUEPRINT DEMO -->\n<section class=\"demo alt\" id=\"watch\">\n  <div class=\"wrap\">\n    <div class=\"intro\">\n      <div class=\"eyebrow rv\">See it work</div>\n      <h2 class=\"rv d1\">From a message to real books \u2014 in one hop.</h2>\n      <p class=\"lead rv d2\">Behind the friendly reply, the AI turns your words into structured data, then posts a balanced, GST-split journal entry. Not a note in an app. Real accounting.</p>\n    </div>\n    <div class=\"blueprint buildseq rv\">\n      <div class=\"bp-stage\">\n        <div class=\"bp-node bp-msg\" data-step=\"0\">\n          <div class=\"bp-lbl\">01 \u00b7 raw message</div>\n          <div class=\"b\">Paid <span class=\"amt\">\u20b93,200</span> to Sharma Electric for office lights</div>\n        </div>\n        <div class=\"bp-arrow\" data-step=\"1\" aria-hidden=\"true\">\n          <span class=\"t\">parse</span>\n          <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg>\n        </div>\n        <div class=\"bp-node bp-json\" data-step=\"2\">\n          <div class=\"bp-lbl\">02 \u00b7 structured by AI</div>\n<span class=\"k\">\"vendor\"</span>: <span class=\"s\">\"Sharma Electric\"</span>,\n<span class=\"k\">\"amount\"</span>: <span class=\"n\">3200</span>,\n<span class=\"k\">\"category\"</span>: <span class=\"s\">\"Utilities\"</span>,\n<span class=\"k\">\"gst\"</span>: { <span class=\"k\">\"rate\"</span>: <span class=\"n\">18</span>, <span class=\"k\">\"input\"</span>: <span class=\"n\">488</span> }</div>\n        <div class=\"bp-arrow\" data-step=\"3\" aria-hidden=\"true\">\n          <span class=\"t\">post</span>\n          <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg>\n        </div>\n        <div class=\"bp-node bp-ledger\" data-step=\"4\">\n          <div class=\"bp-lbl\">03 \u00b7 journal entry</div>\n          <div class=\"bp-row\"><span><b class=\"dc d\">Dr</b> Utilities</span><span class=\"amt\">\u20b92,712</span></div>\n          <div class=\"bp-row\"><span><b class=\"dc d\">Dr</b> GST input</span><span class=\"amt\">\u20b9488</span></div>\n          <div class=\"bp-row\"><span><b class=\"dc c\">Cr</b> Bank</span><span class=\"amt\">\u20b93,200</span></div>\n          <div class=\"bp-bal\">Dr \u20b93,200 = Cr \u20b93,200 \u2713</div>\n        </div>\n      </div>\n    </div>\n    <p class=\"demo-cap rv\">// real double-entry \u00b7 debits always equal credits \u00b7 GST split for you</p>\n  </div>\n</section>\n\n<!-- PROBLEM -->\n<section class=\"problem\">\n  <div class=\"wrap\">\n    <div class=\"eyebrow rv\">Why this matters</div>\n    <h2 class=\"prob-title rv d1\">You find out<br><span class=\"vio\">last month's profit</span> \u2014 next month.</h2>\n    <p class=\"lead rv d2\">FinAI closes that gap. The books keep up with the business in real time \u2014 so the numbers are ready when you are, not thirty days late.</p>\n\n    <div class=\"lag rv\">\n      <div class=\"lag-ends\"><span>books: 30 days behind</span><span class=\"live\">live \u00b7 today</span></div>\n      <div class=\"lag-track\"><span class=\"lag-fill\"></span><span class=\"lag-knob\"><b>your books</b></span></div>\n      <p class=\"lag-cap\">// FinAI moves your books from weeks behind to right now</p>\n    </div>\n\n    <div class=\"pstats\">\n      <div class=\"pstat rv\"><div class=\"pk\">The lag</div><div class=\"n\">30\u21920</div><div class=\"l\">days your books trail the business \u2014 closed</div></div>\n      <div class=\"pstat rv d1\"><div class=\"pk\">The market</div><div class=\"n\">63M</div><div class=\"l\">Indian MSMEs on paper, Excel, or a monthly CA</div></div>\n      <div class=\"pstat rv d2\"><div class=\"pk\">The friction</div><div class=\"n\">0</div><div class=\"l\">new apps to learn \u2014 it lives in WhatsApp</div></div>\n    </div>\n  </div>\n</section>\n\n<!-- FEATURES -->\n<section class=\"feat alt\">\n  <div class=\"wrap feat-grid\">\n    <div class=\"feat-head\">\n      <div class=\"eyebrow rv\">Everything, by chat or tap</div>\n      <h2 class=\"rv d1\" style=\"margin-top:14px\">The whole back office, in the thread you already use.</h2>\n      <p class=\"lead rv d2\" style=\"margin-top:18px\">No dashboard to babysit. When you'd rather look than type, the web view is always current too.</p>\n    </div>\n    <div class=\"feat-list\">\n      <div class=\"fitem rv\"><div class=\"idx\">01</div><div>\n        <h3>Invoice by message</h3>\n        <p>Describe it in a line. FinAI makes a GST invoice, numbers it, and emails the PDF to your client.</p>\n        <span class=\"cmd\">you \u203a <b>invoice Acme \u20b950,000</b> \u2192 #INV-014 \u00b7 \u20b959,000 incl. GST \u00b7 sent</span>\n      </div></div>\n      <div class=\"fitem rv\"><div class=\"idx\">02</div><div>\n        <h3>Snap a receipt</h3>\n        <p>Photograph a bill \u2014 handwritten, crumpled, Hindi-English. It's read, categorised, and logged.</p>\n        <span class=\"cmd\">\ud83d\udcf7 bill.jpg \u2192 <b>\u20b93,200</b> \u00b7 Utilities \u00b7 18% GST \u00b7 logged</span>\n      </div></div>\n      <div class=\"fitem rv\"><div class=\"idx\">03</div><div>\n        <h3>Ask your books anything</h3>\n        <p>Plain questions, real answers \u2014 pulled live from your ledger, never guessed.</p>\n        <span class=\"cmd\">you \u203a what's outstanding? \u2192 <b>\u20b91.8L</b> across 4 clients</span>\n      </div></div>\n      <div class=\"fitem rv\"><div class=\"idx\">04</div><div>\n        <h3>GST that's just done</h3>\n        <p>CGST / SGST / IGST split per line with HSN codes, so returns come pre-filled, not pieced together.</p>\n        <span class=\"cmd\">\u20b910,000 @ 18% \u2192 CGST <b>\u20b9900</b> + SGST <b>\u20b9900</b></span>\n      </div></div>\n      <div class=\"fitem rv\"><div class=\"idx\">05</div><div>\n        <h3>You stay in control</h3>\n        <p>Anything over \u20b95,000 waits for your yes before it touches the books. Mistakes don't sneak in.</p>\n        <span class=\"cmd\">\u20b98,500 \u00b7 Chai Point \u2192 <b>sent for approval</b></span>\n      </div></div>\n    </div>\n  </div>\n</section>\n\n<!-- PRICING -->\n<section class=\"pricing\" id=\"pricing\">\n  <div class=\"wrap\">\n    <div class=\"intro\">\n      <div class=\"eyebrow rv\">Pricing</div>\n      <h2 class=\"rv d1\">Start free. Pay when it pays off.</h2>\n      <p class=\"lead rv d2\">Begin with capture for nothing. Upgrade when FinAI is running your invoicing, GST and books day to day.</p>\n    </div>\n    <div class=\"tiers\">\n      <div class=\"tier rv\">\n        <div class=\"tname\">Starter</div>\n        <div class=\"price\"><span class=\"amt\">\u20b90</span><span class=\"per\">/ forever</span></div>\n        <p class=\"desc\">Get your books flowing.</p>\n        <ul>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Capture expenses on WhatsApp</li>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Real double-entry ledger</li>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Basic reports \u00b7 1 user</li>\n        </ul>\n        <a class=\"btn btn-g\" href=\"/login\">Start free</a>\n      </div>\n      <div class=\"tier feature rv d1\">\n        <span class=\"ribbon\">Most popular</span>\n        <div class=\"tname\">Pro</div>\n        <div class=\"price\"><span class=\"amt\">\u20b9499</span><span class=\"per\">/ month</span></div>\n        <p class=\"desc\">The daily driver for a running business.</p>\n        <ul>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Everything in Starter</li>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Invoicing + GST + emailed PDFs</li>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>AI assistant &amp; live dashboard</li>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Up to 3 users</li>\n        </ul>\n        <a class=\"btn btn-p\" href=\"/login\">Start free</a>\n      </div>\n      <div class=\"tier rv d2\">\n        <div class=\"tname\">Business</div>\n        <div class=\"price\"><span class=\"amt\">\u20b91,499</span><span class=\"per\">/ month</span></div>\n        <p class=\"desc\">For growing teams &amp; accountants.</p>\n        <ul>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Everything in Pro</li>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>\u20b95,000 approvals \u00b7 bank reconciliation</li>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Zoho Books sync</li>\n          <li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"><path d=\"M20 6 9 17l-5-5\"/></svg>Unlimited users \u00b7 priority support</li>\n        </ul>\n        <a class=\"btn btn-g\" href=\"/login\">Start free</a>\n      </div>\n    </div>\n    <p class=\"price-note\">// indicative launch pricing \u00b7 GST extra \u00b7 cancel anytime</p>\n  </div>\n</section>\n\n<!-- PAYOFF -->\n<section class=\"payoff alt\">\n  <div class=\"wrap\">\n    <div class=\"eyebrow rv\">The payoff</div>\n    <h2 class=\"rv d1\" style=\"margin-top:16px\">Live books. GST ready. <span class=\"scribble\">evenings back.<svg class=\"uline\" viewBox=\"0 0 220 18\" preserveAspectRatio=\"none\"><path d=\"M3 11 C 50 4, 100 16, 150 8 S 205 6, 217 11\"/></svg></span></h2>\n    <p class=\"lead rv d2\">What changes when the data entry just\u2026 happens on its own.</p>\n    <div class=\"pnums\">\n      <div class=\"pnum rv\"><div class=\"pk\">Freshness</div><div class=\"big\" data-count=\"0\" data-from=\"30\">0</div><div class=\"l\">days behind, down from 30</div></div>\n      <div class=\"pnum rv d1\"><div class=\"pk\">Compliance</div><div class=\"big\" data-count=\"100\" data-suffix=\"%\">100%</div><div class=\"l\">GST-ready, every cycle</div></div>\n      <div class=\"pnum rv d2\"><div class=\"pk\">Time back</div><div class=\"big\" data-count=\"10\" data-suffix=\"h\">10h</div><div class=\"l\">a month off data entry</div></div>\n    </div>\n    <p class=\"note\">// illustrative outcomes for a small studio \u2014 yours will vary</p>\n  </div>\n</section>\n\n<!-- FINAL CTA -->\n<section class=\"final\" id=\"start\">\n  <div>\n    <h2 class=\"rv\">Run your business.<br><span class=\"vio\">We'll run the books.</span></h2>\n    <p class=\"lead rv d1\">Start free, connect WhatsApp, and watch the first entry post itself. It works where you already work.</p>\n    <div class=\"cta-row rv d2\">\n      <a class=\"btn btn-p\" href=\"/login\">Start free\n        <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a>\n      <a class=\"btn btn-g\" href=\"#watch\" style=\"color:#fff;border-color:rgba(255,255,255,.4)\">Replay the demo</a>\n    </div>\n  </div>\n</section>\n\n<footer class=\"footer\">\n  <div class=\"wrap footer-in\">\n    <div class=\"brand\"><span class=\"mark\" style=\"width:28px;height:28px;font-size:13px\">Fi</span>FinAI</div>\n    <div class=\"mono\" style=\"font-size:12.5px\">AI-native accounting \u00b7 built for India</div>\n    <a class=\"mono\" href=\"/explainer\" style=\"font-size:12.5px;color:inherit;text-decoration:underline;text-underline-offset:3px\">For investors \u2192</a>\n    <div class=\"mono\" style=\"font-size:12.5px\">\u00a9 2026</div>\n  </div>\n</footer>\n</div>";
+// Every figure on this page is sample data.
 
-const SCRIPT = "(function(){\n  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;\n  var FINAI=document.querySelector('.finai')||document.body; FINAI.classList.add('anim');\n  var raf = window.requestAnimationFrame || function(f){return setTimeout(f,16)};\n  var root = FINAI;\n\n  var tbtn=document.getElementById('themebtn'), sun=document.getElementById('ic-sun'), moon=document.getElementById('ic-moon');\n  function stored(){ try{return localStorage.getItem('finai-theme')}catch(e){return null} }\n  function store(v){ try{localStorage.setItem('finai-theme',v)}catch(e){} }\n  var init=stored(); if(init==='light'||init==='dark') root.setAttribute('data-theme',init);\n  function isDark(){ var t=root.getAttribute('data-theme'); if(t==='dark')return true; if(t==='light')return false;\n    return !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches); }\n  function syncIcon(){ var d=isDark(); if(sun)sun.hidden=!d; if(moon)moon.hidden=d;\n    if(tbtn)tbtn.setAttribute('aria-label', d?'Switch to light mode':'Switch to dark mode'); }\n  syncIcon();\n  if(tbtn) tbtn.addEventListener('click', function(){ var next=isDark()?'light':'dark'; root.setAttribute('data-theme',next); store(next); syncIcon(); navContrast(); });\n\n  var prog=document.getElementById('prog'), nav=document.getElementById('nav'), darks=document.querySelectorAll('.band-dark'), ticking=false;\n  function navContrast(){\n    var over=false;\n    for(var i=0;i<darks.length;i++){ var r=darks[i].getBoundingClientRect(); if(r.top<58 && r.bottom>8){ over=true; break; } }\n    nav.classList.toggle('nav-light', over);\n  }\n  function onScroll(){\n    if(ticking) return; ticking=true;\n    raf(function(){ var h=document.documentElement, max=h.scrollHeight-h.clientHeight;\n      var p=max>0?(window.scrollY||h.scrollTop)/max:0;\n      prog.style.width=(p*100).toFixed(2)+'%';\n      nav.classList.toggle('on',(window.scrollY||h.scrollTop)>10);\n      navContrast(); ticking=false; });\n  }\n  window.addEventListener('scroll',onScroll,{passive:true});\n  window.addEventListener('resize',onScroll,{passive:true});\n\n  var revs=document.querySelectorAll('.rv');\n  if(reduce||!('IntersectionObserver' in window)){ revs.forEach(function(e){e.classList.add('in')}); }\n  else{ var io=new IntersectionObserver(function(en){en.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}})},{threshold:.14,rootMargin:'0px 0px -7% 0px'});\n    revs.forEach(function(e){ if(!e.classList.contains('in')) io.observe(e); }); }\n\n  // hand-drawn underline draw-in\n  document.querySelectorAll('.scribble').forEach(function(s){\n    if(reduce||!('IntersectionObserver' in window)){ s.classList.add('drawn'); return; }\n    var o=new IntersectionObserver(function(en){en.forEach(function(e){if(e.isIntersecting){setTimeout(function(){s.classList.add('drawn')},200);o.disconnect();}})},{threshold:.6});\n    o.observe(s);\n  });\n\n  // blueprint build\n  var seq=document.querySelector('.buildseq');\n  if(seq){\n    seq.querySelectorAll('[data-step]').forEach(function(el){ el.style.animationDelay=(parseInt(el.dataset.step,10)*0.34)+'s'; });\n    if(reduce||!('IntersectionObserver' in window)){ seq.classList.add('go'); }\n    else{ var bo=new IntersectionObserver(function(en){en.forEach(function(e){if(e.isIntersecting){seq.classList.add('go');bo.disconnect();}})},{threshold:.3}); bo.observe(seq); }\n  }\n\n  var lag=document.querySelector('.lag');\n  if(lag){\n    if(reduce||!('IntersectionObserver' in window)){ lag.classList.add('go'); }\n    else{ var lo=new IntersectionObserver(function(en){en.forEach(function(e){if(e.isIntersecting){lag.classList.add('go');lo.disconnect();}})},{threshold:.5}); lo.observe(lag); }\n  }\n\n  var counted=false;\n  function counts(){ if(counted)return; counted=true;\n    document.querySelectorAll('.big[data-count]').forEach(function(el){\n      var to=parseFloat(el.dataset.count), from=parseFloat(el.dataset.from||'0'), suf=el.dataset.suffix||'';\n      if(reduce){ el.textContent=to+suf; return; }\n      var t0=null; function step(ts){ if(!t0)t0=ts; var p=Math.min((ts-t0)/1100,1), e=1-Math.pow(1-p,3);\n        el.textContent=Math.round(from+(to-from)*e)+suf; if(p<1) raf(step); } raf(step);\n    });\n  }\n  var pn=document.querySelector('.pnums');\n  if(pn&&'IntersectionObserver' in window&&!reduce){ var so=new IntersectionObserver(function(en){en.forEach(function(e){if(e.isIntersecting){counts();so.disconnect();}})},{threshold:.4}); so.observe(pn); }\n  else counts();\n\n  onScroll();\n})();";
+const RAILS = [
+  { label: "WhatsApp" },
+  { label: "Zoho Books" },
+  { label: "GST · CGST · SGST · IGST" },
+  { label: "Bank statements" },
+  { label: "Bills & receipts" },
+  { label: "₹ lakh & crore" },
+  { label: "FY April–March" },
+  { label: "Tally Prime · coming soon", soon: true },
+  { label: "QuickBooks · coming soon", soon: true },
+];
+
+const STEPS = [
+  {
+    icon: MessageCircle,
+    title: "Send it on WhatsApp",
+    body: "A photo of a bill, a bank statement, an invoice request or a plain question.",
+  },
+  {
+    icon: ScanLine,
+    title: "FinAI reads it",
+    body: "It picks out amounts, dates, parties and GST, and suggests a category.",
+  },
+  {
+    icon: BadgeCheck,
+    title: "You check it",
+    body: "Invoices wait for your review. Nothing goes to a client without your yes.",
+  },
+  {
+    icon: BookOpenCheck,
+    title: "Your books update",
+    body: "Everything lands in Zoho Books, and your P&L is one message away.",
+  },
+];
+
+// Each promise lights up in turn with its matching event on the console radar.
+const CONTROLS = [
+  {
+    icon: FileCheck,
+    title: "You review every invoice",
+    body: "Nothing reaches a client until you've checked it and said yes.",
+    state: "Always on",
+  },
+  {
+    icon: UserCheck,
+    title: "Only numbers you approve",
+    body: "FinAI replies only to the WhatsApp numbers you've added.",
+    state: "Allow-list",
+  },
+  {
+    icon: ArrowLeftRight,
+    title: "Honest profit",
+    body: "Transfers between your own accounts aren't counted as money in or out.",
+    state: "Automatic",
+  },
+  {
+    icon: BookOpenCheck,
+    title: "Your books, your account",
+    body: "Everything is kept in your own Zoho Books. FinAI works inside it.",
+    state: "Zoho Books",
+  },
+];
+
+// Sample activity for the console log (numbers masked to the last 4 digits).
+const GUARD_LOG = [
+  { t: "10:41", tone: "logGreen", text: "INV-0042 drafted · held for your review" },
+  { t: "10:42", tone: "logMint", text: "You approved INV-0042 · sent from Zoho Books" },
+  { t: "10:43", tone: "logBlue", text: "₹5,00,000 to own account · left out of profit" },
+  { t: "10:45", tone: "logRose", text: "Message from ••••4821 · not on your list · ignored" },
+] as const;
+
+const TILES = [
+  { big: "₹1,25,000", body: "Amounts in lakhs and crores, written the way you write them." },
+  { big: "18% → 9+9", body: "CGST and SGST, or IGST, worked out on every line." },
+  { big: "Apr → Mar", body: "Reports follow your financial year, not the calendar year." },
+  { big: "0 apps", body: "Nothing new to install. It works in the WhatsApp you already use." },
+];
 
 export function LandingPage() {
-  useEffect(() => {
-    const el = document.createElement("script");
-    el.textContent = SCRIPT;
-    document.body.appendChild(el);
-    return () => {
-      el.remove();
-    };
-  }, []);
-
   return (
-    <>
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap"
-      />
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <div dangerouslySetInnerHTML={{ __html: MARKUP }} />
-    </>
+    <div className={`${s.page} ${sans.variable} ${mono.variable}`}>
+      <SignupProvider>
+        <div className={s.progress} aria-hidden="true" />
+
+        <header className={s.nav}>
+          <div className={s.navIn}>
+            <Link href="/" aria-label="FinAI home">
+              <Logo />
+            </Link>
+            <nav className={s.navLinks} aria-label="Page sections">
+              <a href="#how">How it works</a>
+              <a href="#features">Features</a>
+              <a href="#control">Control</a>
+              <Link href="/explainer">For investors</Link>
+            </nav>
+            <div className={s.navActions}>
+              <SignupButton className={s.navGhost}>Sign up</SignupButton>
+              <Link href="/login" className={s.navCta}>
+                Sign in <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <main>
+          {/* ───────── hero ───────── */}
+          <section className={s.hero}>
+            <div className={s.heroBg} aria-hidden="true">
+              <div className={s.aurora1} />
+              <div className={s.aurora2} />
+              <div className={s.aurora3} />
+              <div className={s.stars} />
+              <div className={s.floor} />
+            </div>
+
+            <div className={s.heroIn}>
+              <div>
+                <p className={s.eyebrow}>
+                  <span className={s.pulse} />
+                  Accounting on WhatsApp · Built for India
+                </p>
+                <h1 className={s.h1}>
+                  <span>Bookkeeping</span>
+                  <span>as easy as</span>
+                  <span>
+                    <span className={s.h1Glow}>sending a text.</span>
+                    <span className={s.caret} aria-hidden="true" />
+                  </span>
+                </h1>
+                <p className={s.lead}>
+                  FinAI is an AI accountant that lives in your WhatsApp. Send it a bill, a bank
+                  statement or a question. It keeps your books in Zoho Books up to date and shows
+                  you where your money went.
+                </p>
+                <div className={s.ctas}>
+                  <Link href="/login" className={s.btnPrimary}>
+                    Sign in <ArrowRight size={18} />
+                  </Link>
+                  <a href="#how" className={s.btnGhost}>
+                    See how it works
+                  </a>
+                </div>
+                <ul className={s.heroFacts}>
+                  <li>
+                    <Check size={14} /> Works with Zoho Books
+                  </li>
+                  <li>
+                    <Check size={14} /> GST-ready
+                  </li>
+                  <li>
+                    <Check size={14} /> Your yes on every invoice
+                  </li>
+                </ul>
+              </div>
+
+              <div className={s.heroVisual}>
+                <div className={s.orbit} aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+
+                <div className={s.stage}>
+                  <div
+                    className={s.phone}
+                    data-tilt=""
+                    role="img"
+                    aria-label="A WhatsApp chat with FinAI: an invoice request becomes a draft invoice, a bank statement is read, and a P&L picture comes back."
+                  >
+                    <ChatDemo />
+                  </div>
+
+                  <div className={`${s.holo} ${s.holoA}`} aria-hidden="true">
+                    <span className={s.holoLabel}>
+                      <Sparkles size={12} /> GST split
+                    </span>
+                    <span className={s.holoRow}>
+                      <span>Design work</span>
+                      <b>₹4,50,000</b>
+                    </span>
+                    <span className={s.holoRow}>
+                      <span>CGST 9%</span>
+                      <b>₹40,500</b>
+                    </span>
+                    <span className={s.holoRow}>
+                      <span>SGST 9%</span>
+                      <b>₹40,500</b>
+                    </span>
+                  </div>
+
+                  <div className={`${s.holo} ${s.holoB}`} aria-hidden="true">
+                    <span className={s.holoLabel}>
+                      <Landmark size={12} /> Categorised
+                    </span>
+                    <span className={s.holoRow}>
+                      <span>RENT NOV</span>
+                      <b>₹1,20,000</b>
+                    </span>
+                    <span className={s.holoRow}>
+                      <span className={s.holoArrow}>→ Rent</span>
+                      <span className={s.holoNote}>✓ suggested</span>
+                    </span>
+                  </div>
+
+                  <div className={`${s.holo} ${s.holoC}`} aria-hidden="true">
+                    <span className={s.holoLabel}>
+                      <ChartPie size={12} /> Net profit · Nov
+                    </span>
+                    <span className={s.holoBig}>₹9,77,500</span>
+                    <span className={s.holoMeter}>
+                      <i />
+                    </span>
+                    <span className={s.holoNote}>You kept 23% of money in</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ───────── rails ───────── */}
+          <section className={s.rails} aria-label="What FinAI works with">
+            <div className={s.marquee}>
+              <div className={s.track}>
+                {[0, 1].map((copy) =>
+                  RAILS.map((r) => (
+                    <span
+                      key={`${copy}-${r.label}`}
+                      className={`${s.railItem} ${r.soon ? s.railSoon : ""}`}
+                      aria-hidden={copy === 1 ? "true" : undefined}
+                    >
+                      {r.label}
+                    </span>
+                  )),
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* ───────── message → books ───────── */}
+          <section className={`${s.section} ${s.gridBg}`}>
+            <header className={`${s.secHead} ${s.reveal}`}>
+              <p className={s.kicker}>{"// from a message to your books"}</p>
+              <h2 className={s.h2}>
+                One text in.
+                <br />
+                <span className={s.grad}>A real invoice out.</span>
+              </h2>
+              <p className={s.secLead}>
+                Behind the friendly reply, FinAI turns your words into structured data and drafts a
+                GST invoice for you to check. Approve it, and it's raised in Zoho Books and sent to
+                your client.
+              </p>
+            </header>
+
+            <div className={s.decode}>
+              <div className={`${s.glass} ${s.pane} ${s.reveal}`}>
+                <span className={s.paneTag}>01 · you send</span>
+                <WaChat />
+                <p className={s.paneHint}>Type it the way you'd say it. No forms, no codes.</p>
+              </div>
+
+              <div className={s.beam} aria-hidden="true">
+                <span />
+              </div>
+
+              <div className={`${s.glass} ${s.pane} ${s.reveal}`}>
+                <span className={s.paneTag}>02 · FinAI understands</span>
+                <pre className={s.code}>
+                  <span className={s.k}>customer</span>:{" "}
+                  <span className={s.s}>"Greenleaf Retail"</span>
+                  {"\n"}
+                  <span className={s.k}>item</span>: <span className={s.s}>"Design work"</span>
+                  {"\n"}
+                  <span className={s.k}>amount</span>: <span className={s.n}>4,50,000</span>
+                  {"\n"}
+                  <span className={s.k}>gst</span>: <span className={s.n}>18%</span> → CGST 9% +
+                  SGST 9%
+                  {"\n"}
+                  <span className={s.k}>status</span>:{" "}
+                  <span className={s.s}>"waiting for you"</span>{" "}
+                  <span className={s.cursor} aria-hidden="true" />
+                </pre>
+              </div>
+
+              <div className={s.beam} aria-hidden="true">
+                <span />
+              </div>
+
+              <div className={`${s.glass} ${s.pane} ${s.reveal}`}>
+                <span className={s.paneTag}>03 · you approve</span>
+                <div className={s.inv}>
+                  <div className={s.invHead}>
+                    <span>Invoice</span>
+                    <b>INV-0042</b>
+                  </div>
+                  <div className={s.invTo}>Greenleaf Retail</div>
+                  <div className={s.invRow}>
+                    <span>Design work</span>
+                    <span>₹4,50,000.00</span>
+                  </div>
+                  <div className={s.invRow}>
+                    <span>CGST 9%</span>
+                    <span>₹40,500.00</span>
+                  </div>
+                  <div className={s.invRow}>
+                    <span>SGST 9%</span>
+                    <span>₹40,500.00</span>
+                  </div>
+                  <div className={`${s.invRow} ${s.invTotal}`}>
+                    <span>Total</span>
+                    <span>₹5,31,000.00</span>
+                  </div>
+                  <span className={s.stamp}>
+                    <Check size={13} /> Approved · sent from Zoho Books
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ───────── how it works ───────── */}
+          <section className={`${s.section} ${s.gridBg}`} id="how">
+            <header className={`${s.secHead} ${s.reveal}`}>
+              <p className={s.kicker}>{"// how it works"}</p>
+              <h2 className={s.h2}>
+                Four steps. <span className={s.grad}>One chat.</span>
+              </h2>
+            </header>
+            <ol className={s.steps}>
+              {STEPS.map((step, i) => (
+                <li
+                  key={step.title}
+                  className={`${s.glass} ${s.spot} ${s.step} ${s.reveal}`}
+                  data-spot=""
+                >
+                  <div className={s.stepTop}>
+                    <span className={s.stepIcon}>
+                      <step.icon size={26} />
+                    </span>
+                    <span className={s.stepNum}>0{i + 1}</span>
+                  </div>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {/* ───────── features ───────── */}
+          <section className={s.section} id="features">
+            <header className={`${s.secHead} ${s.reveal}`}>
+              <p className={s.kicker}>{"// what you can do"}</p>
+              <h2 className={s.h2}>
+                Your whole back office, <span className={s.grad}>in one thread.</span>
+              </h2>
+              <p className={s.secLead}>
+                No dashboard to babysit. When you'd rather look than type, sign in and everything is
+                there.
+              </p>
+            </header>
+
+            <div className={s.bento}>
+              <article
+                className={`${s.glass} ${s.spot} ${s.card} ${s.cardBig} ${s.reveal}`}
+                data-spot=""
+              >
+                <span className={s.cardTag}>
+                  <ChartPie size={14} /> P&amp;L on demand
+                </span>
+                <h3>Your P&amp;L, as a picture</h3>
+                <p>
+                  Ask “show my P&amp;L for November” and get one clear image back: what came in,
+                  what went out, what you kept, and where it went.
+                </p>
+                <div className={`${s.cardVis} ${s.cardVisFill}`}>
+                  <div className={s.pnlFrame}>
+                    <Image
+                      src="/landing/pnl-sample-nov.png"
+                      alt="Sample FinAI P&L picture: ₹9,77,500 net profit for November, money in against money out, and spending split by category"
+                      width={1080}
+                      height={1718}
+                      sizes="(max-width: 1023px) 90vw, 440px"
+                    />
+                  </div>
+                </div>
+              </article>
+
+              <article className={`${s.glass} ${s.spot} ${s.card} ${s.reveal}`} data-spot="">
+                <span className={s.cardTag}>
+                  <MessageCircle size={14} /> Invoicing
+                </span>
+                <h3>Invoice by message</h3>
+                <p>
+                  Say who, what and how much. FinAI drafts the GST invoice and waits for your
+                  review.
+                </p>
+                <div className={s.cardVis}>
+                  <p className={s.term}>
+                    <b>you ›</b> invoice Greenleaf ₹4,50,000
+                    <br />
+                    <b>FinAI ›</b> INV-0042 · ₹5,31,000 incl. GST
+                    <br />
+                    <em>→ waiting for your review</em>
+                  </p>
+                </div>
+              </article>
+
+              <article className={`${s.glass} ${s.spot} ${s.card} ${s.reveal}`} data-spot="">
+                <span className={s.cardTag}>
+                  <Camera size={14} /> Bills
+                </span>
+                <h3>Snap a bill</h3>
+                <p>
+                  Send a photo of a supplier bill. FinAI reads the supplier, amount, date and GST.
+                </p>
+                <div className={`${s.cardVis} ${s.receiptWrap}`}>
+                  <div className={s.receipt} aria-hidden="true">
+                    <div className={s.rcptHead}>SHREE TRADERS</div>
+                    <div className={s.rcptLine} style={{ width: "90%" }} />
+                    <div className={s.rcptLine} style={{ width: "70%" }} />
+                    <div className={s.rcptLine} style={{ width: "82%" }} />
+                    <div className={s.rcptLine} style={{ width: "55%" }} />
+                    <div className={s.rcptTotal}>
+                      <span>TOTAL</span>
+                      <span>1,18,000</span>
+                    </div>
+                    <div className={s.laser} />
+                  </div>
+                  <div className={s.extract}>
+                    <span className={s.pill}>
+                      Supplier <b>Shree Traders</b>
+                    </span>
+                    <span className={s.pill}>
+                      Amount <b>₹1,00,000 + ₹18,000 GST</b>
+                    </span>
+                    <span className={s.pill}>
+                      Category <b>Office supplies</b>
+                    </span>
+                  </div>
+                </div>
+              </article>
+
+              <article className={`${s.glass} ${s.spot} ${s.card} ${s.reveal}`} data-spot="">
+                <span className={s.cardTag}>
+                  <FileText size={14} /> Statements
+                </span>
+                <h3>Forward a bank statement</h3>
+                <p>Every transaction is read and given a category you can change.</p>
+                <div className={s.cardVis}>
+                  <ul className={s.txns}>
+                    <li>
+                      <span className={s.txnName}>NEFT · GREENLEAF RETAIL</span>
+                      <span className={`${s.txnAmt} ${s.txnIn}`}>+₹5,31,000</span>
+                      <span className={s.cat}>Sales</span>
+                    </li>
+                    <li>
+                      <span className={s.txnName}>RENT NOV</span>
+                      <span className={s.txnAmt}>−₹1,20,000</span>
+                      <span className={s.cat}>Rent</span>
+                    </li>
+                    <li>
+                      <span className={s.txnName}>UPI · CLOUD HOSTING</span>
+                      <span className={s.txnAmt}>−₹48,600</span>
+                      <span className={s.cat}>Software</span>
+                    </li>
+                    <li>
+                      <span className={s.txnName}>IMPS · OWN A/C ••21</span>
+                      <span className={s.txnAmt}>−₹5,00,000</span>
+                      <span className={`${s.cat} ${s.catTransfer}`}>Transfer · not profit</span>
+                    </li>
+                  </ul>
+                </div>
+              </article>
+
+              <article className={`${s.glass} ${s.spot} ${s.card} ${s.reveal}`} data-spot="">
+                <span className={s.cardTag}>
+                  <Sparkles size={14} /> Answers
+                </span>
+                <h3>Ask your books</h3>
+                <p>Plain questions get answers from your actual books, not a guess.</p>
+                <div className={`${s.cardVis} ${s.ask}`}>
+                  <span className={s.askQ}>What did I spend on rent last financial year?</span>
+                  <span className={s.askA}>
+                    <b>₹14,40,000</b> across 12 payments, April 2025 to March 2026.
+                  </span>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          {/* ───────── control ───────── */}
+          <section className={`${s.section} ${s.controlSec}`} id="control">
+            <div className={s.control}>
+              <div>
+                <header className={`${s.secHead} ${s.reveal}`}>
+                  <p className={s.kicker}>{"// you stay in control"}</p>
+                  <h2 className={s.h2}>
+                    AI that asks <span className={s.grad}>before it acts.</span>
+                  </h2>
+                  <p className={s.secLead}>FinAI does the busywork. The decisions stay with you.</p>
+                </header>
+                <ul className={s.checks}>
+                  {CONTROLS.map((c, i) => (
+                    <li
+                      key={c.title}
+                      className={`${s.glass} ${s.spot} ${s.ck} ${[s.ck1, s.ck2, s.ck3, s.ck4][i]} ${s.reveal}`}
+                      data-spot=""
+                    >
+                      <span className={s.ckGlow} aria-hidden="true" />
+                      <span className={s.ckIcon}>
+                        <c.icon size={19} />
+                      </span>
+                      <div>
+                        <h3>{c.title}</h3>
+                        <p>{c.body}</p>
+                      </div>
+                      <span className={s.ckState}>
+                        <i />
+                        {c.state}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={`${s.console} ${s.reveal}`} aria-hidden="true">
+                <div className={s.consoleBar}>
+                  <span className={s.live}>
+                    <i />
+                    Live
+                  </span>
+                  <span className={s.consoleTitle}>FinAI guard</span>
+                  <span className={s.consoleStat}>3 events today</span>
+                </div>
+
+                <div className={s.radar}>
+                  <span className={s.ticks} />
+                  <span className={s.ringDash} />
+                  <span className={s.sweep} />
+                  <span className={s.core}>
+                    <span className={s.coreRing} />
+                    <span className={`${s.coreRing} ${s.coreRing2}`} />
+                    <span className={s.coreGlow} />
+                    <ShieldCheck size={36} />
+                  </span>
+
+                  <div className={`${s.ev} ${s.evLeft} ${s.evInvoice}`}>
+                    <span className={s.evDot} />
+                    <span className={s.evLine} />
+                    <span className={s.evCard}>
+                      <span className={s.evIcon}>
+                        <FileText size={14} />
+                      </span>
+                      <span className={s.evText}>
+                        <b>INV-0042 · ₹5,31,000</b>
+                        <span className={s.evSwap}>
+                          <em>Waiting for your yes</em>
+                          <em>✓ Approved · sent</em>
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className={`${s.ev} ${s.evTransfer}`}>
+                    <span className={s.evDot} />
+                    <span className={s.evLine} />
+                    <span className={s.evCard}>
+                      <span className={s.evIcon}>
+                        <ArrowLeftRight size={14} />
+                      </span>
+                      <span className={s.evText}>
+                        <b>₹5,00,000 · own A/c</b>
+                        <em>Left out of profit</em>
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className={`${s.ev} ${s.evLeft} ${s.evNumber}`}>
+                    <span className={s.evDot} />
+                    <span className={s.evLine} />
+                    <span className={s.evCard}>
+                      <span className={s.evIcon}>
+                        <Ban size={14} />
+                      </span>
+                      <span className={s.evText}>
+                        <b>Unknown ••••4821</b>
+                        <em>Not on your list</em>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className={s.log}>
+                  <div className={s.logTrack}>
+                    {[0, 1].flatMap((pass) =>
+                      GUARD_LOG.map((l) => (
+                        <p key={`${pass}-${l.t}`} className={s[l.tone]}>
+                          <time>{l.t}</time>
+                          <i />
+                          <span>{l.text}</span>
+                        </p>
+                      )),
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ───────── built for India ───────── */}
+          <section className={`${s.section} ${s.gridBg}`}>
+            <header className={`${s.secHead} ${s.reveal}`}>
+              <p className={s.kicker}>{"// built for India"}</p>
+              <h2 className={s.h2}>
+                Speaks fluent <span className={s.grad}>GST.</span>
+              </h2>
+              <p className={s.secLead}>
+                The details Indian businesses deal with every day are built in, not bolted on.
+              </p>
+            </header>
+            <div className={s.tiles}>
+              {TILES.map((t) => (
+                <div
+                  key={t.big}
+                  className={`${s.glass} ${s.spot} ${s.tile} ${s.reveal}`}
+                  data-spot=""
+                >
+                  <span className={s.tileBig}>{t.big}</span>
+                  <p>{t.body}</p>
+                </div>
+              ))}
+            </div>
+            <div className={`${s.works} ${s.reveal}`}>
+              <span className={s.worksLabel}>Works with</span>
+              <span className={s.integ}>
+                Zoho Books <span className={`${s.badge} ${s.badgeLive}`}>Live</span>
+              </span>
+              <span className={s.integ}>
+                Tally Prime <span className={s.badge}>Coming soon</span>
+              </span>
+              <span className={s.integ}>
+                QuickBooks <span className={s.badge}>Coming soon</span>
+              </span>
+            </div>
+          </section>
+
+          {/* ───────── final CTA ───────── */}
+          <section className={s.final}>
+            <div className={s.portal} aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+            <p className={s.kicker}>{"// ready when you are"}</p>
+            <h2 className={s.finalH}>
+              Your books are <span className={s.grad}>one text away.</span>
+            </h2>
+            <p className={s.finalP}>
+              Pick a plan and sign up your company. It takes about two minutes.
+            </p>
+            <PlanCards />
+            <p className={s.finalSignin}>
+              Already using FinAI?{" "}
+              <Link href="/login">
+                Sign in <ArrowRight size={15} />
+              </Link>
+            </p>
+          </section>
+        </main>
+
+        <footer className={s.footer}>
+          <div className={s.footIn}>
+            <div className={s.footBrand}>
+              <Logo />
+              <span>Accounting on WhatsApp · Built for India</span>
+            </div>
+            <nav className={s.footLinks} aria-label="Footer">
+              <a href="#how">How it works</a>
+              <Link href="/explainer">For investors</Link>
+              <Link href="/login">Sign in</Link>
+            </nav>
+            <span>© 2026 FinAI</span>
+          </div>
+        </footer>
+
+        <LandingEffects />
+      </SignupProvider>
+    </div>
+  );
+}
+
+// The message the owner sends, laid out like a WhatsApp chat.
+function WaChat() {
+  return (
+    <div className={`${s.wa} ${s.waCard}`}>
+      <div className={s.waHead} aria-hidden="true">
+        <ArrowLeft size={18} />
+        <span className={s.waAvatar}>Fi</span>
+        <span className={s.waWho}>
+          <span className={s.waName}>FinAI</span>
+          <span className={s.waStatus}>online</span>
+        </span>
+        <span className={s.waIcons}>
+          <Video size={18} />
+          <Phone size={16} />
+          <EllipsisVertical size={18} />
+        </span>
+      </div>
+      <div className={s.waBody}>
+        <span className={s.waDay} aria-hidden="true">
+          Today
+        </span>
+        <p className={`${s.waMsg} ${s.waOut}`}>
+          Invoice Greenleaf Retail ₹4,50,000 for design work
+          <span className={s.waMeta}>
+            10:41
+            <CheckCheck size={16} className={s.waTicks} />
+          </span>
+        </p>
+      </div>
+      <div className={s.waBar} aria-hidden="true">
+        <span className={s.waField}>
+          <Smile size={19} />
+          <span className={s.waPlaceholder}>Message</span>
+          <Paperclip size={17} />
+          <Camera size={18} />
+        </span>
+        <span className={s.waMic}>
+          <Mic size={18} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Logo() {
+  return (
+    <span className={s.logo}>
+      <span className={s.logoMark} aria-hidden="true">
+        Fi
+      </span>
+      <span className={s.logoWord}>FinAI</span>
+    </span>
   );
 }
