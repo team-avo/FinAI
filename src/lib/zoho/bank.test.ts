@@ -1,5 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { toBankBalance, toBankTransactionRow, type ZohoBankTransaction } from "./bank";
+import { describe, expect, it, vi } from "vitest";
+import type { ZohoConnection } from "@/lib/db/schema";
+
+const zohoFetchAll = vi.hoisted(() => vi.fn());
+vi.mock("./client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./client")>()),
+  zohoFetchAll,
+}));
+
+import {
+  listZohoBankTransactions,
+  toBankBalance,
+  toBankTransactionRow,
+  type ZohoBankTransaction,
+} from "./bank";
 
 const account = { account_id: "acc1", account_name: "HDFC Current" };
 const line = (t: Partial<ZohoBankTransaction>): ZohoBankTransaction => ({
@@ -126,5 +139,25 @@ describe("toBankBalance", () => {
       consentDaysLeft: null,
       consentExpired: false,
     });
+  });
+});
+
+describe("listZohoBankTransactions", () => {
+  it("returns each line once, and only the dates asked for", async () => {
+    zohoFetchAll.mockImplementation(async (_c, _p, _k, opts: { query: Record<string, string> }) =>
+      opts.query.filter_by === "Status.All"
+        ? [
+            line({ transaction_id: "a", date: "2026-11-05", status: "categorized" }),
+            line({ transaction_id: "b", date: "2026-11-20" }),
+            // Outside the dates: Zoho's "all" view doesn't always keep to them.
+            line({ transaction_id: "c", date: "2026-12-03", status: "categorized" }),
+          ]
+        : [line({ transaction_id: "b", date: "2026-11-20" })],
+    );
+    const lines = await listZohoBankTransactions({} as ZohoConnection, "acc1", {
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
+    expect(lines.map((l) => l.transaction_id)).toEqual(["a", "b"]);
   });
 });

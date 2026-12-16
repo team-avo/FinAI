@@ -1,4 +1,11 @@
+import { sendBankPnLChart } from "@/lib/whatsapp/pnl-chart";
+import {
+  buildChangeBankCategories,
+  buildRecordBankCategories,
+  buildSuggestBankCategories,
+} from "./bank-categories";
 import { buildGetBankPnL } from "./bank-pnl";
+import { buildAddBankAccount, buildImportBankStatement } from "./bank-statement";
 import { buildAgentTools, buildRecordExpense } from "./index";
 import { buildJournalTools } from "./journal";
 import { buildCreateZohoClient } from "./zoho-client";
@@ -22,12 +29,13 @@ export interface WhatsAppToolContext {
  * web tools; the webhook also passes the sender's number so draftZohoInvoice
  * can deliver the PDF + Approve/Reject buttons back.
  *
- * createZohoClient, draftZohoInvoice, getBankPnL and the journal tools
- * (listAccounts, draftJournalEntry, getAccountBalance) are only exposed to
- * numbers linked with invoicing (ctx.canInvoice), so a teammate linked for
- * expenses only can never create a client, bill an invoice, read the P&L or
- * touch the books. Numbers that aren't linked to an org never reach these
- * tools at all.
+ * createZohoClient, draftZohoInvoice, getBankPnL, the bank statement tools
+ * (importing, adding a bank account, sorting lines into categories) and the
+ * journal tools (listAccounts, draftJournalEntry, getAccountBalance) are only
+ * exposed to numbers linked with invoicing (ctx.canInvoice), so a teammate
+ * linked for expenses only can never create a client, bill an invoice, read
+ * the P&L, change the bank lines or touch the books. Numbers that aren't
+ * linked to an org never reach these tools at all.
  *
  * The web chat's P&L tools (getPnL, getThisMonthPnL, getExpenseBreakdown) read
  * FinAI's own ledger, not the business's books, so WhatsApp leaves them out:
@@ -47,9 +55,22 @@ export function buildAgentToolsWhatsApp(orgId: string, ctx: WhatsAppToolContext 
 
   if (!ctx.canInvoice) return base;
 
+  const bank = { orgId, sender: ctx.whatsappTo, userId: ctx.userId, actor: "ai_whatsapp" };
+  const whatsappTo = ctx.whatsappTo;
+
   return {
     ...base,
-    getBankPnL: buildGetBankPnL({ orgId, userId: ctx.userId, actor: "ai_whatsapp" }),
+    getBankPnL: buildGetBankPnL({
+      orgId,
+      userId: ctx.userId,
+      actor: "ai_whatsapp",
+      sendChart: whatsappTo ? (chart) => sendBankPnLChart(whatsappTo, chart) : undefined,
+    }),
+    importBankStatement: buildImportBankStatement(bank),
+    addBankAccount: buildAddBankAccount(bank),
+    suggestBankCategories: buildSuggestBankCategories(bank),
+    changeBankCategories: buildChangeBankCategories(bank),
+    recordBankCategories: buildRecordBankCategories(bank),
     createZohoClient: buildCreateZohoClient({ orgId, userId: ctx.userId, actor: "ai_whatsapp" }),
     draftZohoInvoice: buildDraftZohoInvoice({
       orgId,

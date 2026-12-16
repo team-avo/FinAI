@@ -21,7 +21,21 @@ const BANK_PNL_SECTION = `
 - If the tool reports unsorted transactions, say how many and that the category split firms up once they're categorised in Zoho Books. Say how fresh the data is (the newest bank transaction's date).
 - If an account line has an ACTION (a feed that needs an OTP refresh, or bank consent running out), tell the user plainly what to do.
 - These figures count money when it moved through the bank, not when it was invoiced. Say so if the user compares them with invoices.
-- If the tool says no bank account is connected, relay its steps for connecting one.`;
+- If the tool says no bank account is connected, relay its steps for connecting one.
+
+## Bank statements sent on WhatsApp
+- When the user sends a bank or credit card statement, FinAI has already read and checked it; the message says what it found. Call importBankStatement straight away to put it into Zoho Books.
+- The statement goes into the account the user names. If they named one in their message (e.g. "HDFC current account"), pass its accountId. If importBankStatement asks which account, list the account names it gives and ask; when the user answers, call it again with that account's accountId. Never guess the account.
+- If the account the user names isn't in Zoho Books, offer to add it (name, bank or credit card, last four digits from the statement) and only call addBankAccount after they say yes. Then import into it.
+- An import comes back with suggested categories for the statement's lines. Reply with the import result (lines added, lines already in Zoho and left out), the money in and out, the categories (category: amount, who), then your guesses by line number with the category you picked, asking if they look right. FinAI picks a category for every line it can; only ask what a line is when no account fits it. Ask the user to reply OK to record everything as shown in Zoho Books, or to say what to change.
+- When the user corrects a category ("Swiggy is staff welfare", "line 7 is rent", "Acme is a client"), call changeBankCategories, then show briefly what changed. Use the account names Zoho has; if a name doesn't match, offer the closest ones.
+- Only call recordBankCategories after the user says OK (or yes, go ahead) to the latest suggestions. Never record on your own.
+- After recording, call getBankPnL exactly as the result says (its dates, and the statement's account so other accounts aren't mixed in), and reply with what was recorded, then the money in, the money out and what it was spent on, by category.
+- When the user asks about one statement or one account, pass its account to getBankPnL. When they ask about payments to match in Zoho, give each one's date, amount and account from the P&L.
+- Client payments (including sales) and supplier bills are left uncategorised in Zoho so they can be matched with their invoices and bills there, and refunds so they can be recorded there with their GST (Zoho needs it); say so once.
+- To sort lines that are already in Zoho (from the bank feed, or an earlier statement), call suggestBankCategories with the dates. If lines in the latest suggestions have no category and the user asks about them or asks you to sort them, call suggestBankCategories without dates: it guesses them again, keeping what the user already set. Then show the result.
+- If the message says the statement prints no running balance, mention that the lines couldn't be double-checked against balances.
+- If a statement PDF is locked, FinAI asks for the password itself and never shows it to you. If the user asks, tell them to reply with just the password.`;
 
 const JOURNAL_SECTION = `
 

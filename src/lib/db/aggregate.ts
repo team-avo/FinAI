@@ -16,14 +16,11 @@
  */
 
 import { and, desc, eq, gte, lte } from "drizzle-orm";
-import { db } from "@/lib/db/client";
 import {
-  chartOfAccounts,
-  expenses as expensesTable,
-  invoices as invoicesTable,
-} from "@/lib/db/schema";
-import { getPnLReport, getMonthlyPnL } from "@/lib/accounting/reports/pnl";
-import { getOutstandingReceivables, getExpenseBreakdown } from "@/lib/accounting/reports/outstanding";
+  getExpenseBreakdown,
+  getOutstandingReceivables,
+} from "@/lib/accounting/reports/outstanding";
+import { getMonthlyPnL, getPnLReport } from "@/lib/accounting/reports/pnl";
 import type {
   AnomalyAlert,
   BankAccount,
@@ -37,6 +34,12 @@ import type {
   PaymentRecord,
   VendorSummary,
 } from "@/lib/dashboard/types";
+import { db } from "@/lib/db/client";
+import {
+  chartOfAccounts,
+  expenses as expensesTable,
+  invoices as invoicesTable,
+} from "@/lib/db/schema";
 
 function startOfMonth(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -54,10 +57,14 @@ function fmt(d: Date) {
 
 function mapInvStatus(s: string): InvoiceRecord["status"] {
   if (s === "paid" || s === "overdue" || s === "partial" || s === "draft" || s === "sent") return s;
+  if (s === "cancelled") return "void";
   return "sent";
 }
 
-export async function buildDbAggregate(orgId: string, now: Date = new Date()): Promise<DashboardAggregate> {
+export async function buildDbAggregate(
+  orgId: string,
+  now: Date = new Date(),
+): Promise<DashboardAggregate> {
   const monthStart = startOfMonth(now);
   const monthEnd = endOfMonth(now);
   const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -112,8 +119,11 @@ export async function buildDbAggregate(orgId: string, now: Date = new Date()): P
   // ── Transform invoices ───────────────────────────────────────────────────
   const invoices: InvoiceRecord[] = invoiceRows.map((row) => {
     const total = parseFloat(row.total);
-    const paid = parseFloat(row.amountPaid);
-    const due = parseFloat(row.amountDue);
+    const status = mapInvStatus(row.status);
+    // Drafts aren't sent yet and cancelled invoices are void: nothing owed or paid.
+    const open = status !== "draft" && status !== "void";
+    const paid = open ? parseFloat(row.amountPaid) : 0;
+    const due = open ? parseFloat(row.amountDue) : 0;
     const dueDate = row.dueDate ?? row.issueDate;
     const daysOverdue =
       due > 0 && dueDate < now ? Math.floor((now.getTime() - dueDate.getTime()) / 86_400_000) : 0;
@@ -124,7 +134,7 @@ export async function buildDbAggregate(orgId: string, now: Date = new Date()): P
       customerName: row.contactName,
       issueDate: fmt(row.issueDate),
       dueDate: fmt(dueDate),
-      status: mapInvStatus(row.status),
+      status,
       total,
       amountPaid: paid,
       amountDue: due,
@@ -149,7 +159,8 @@ export async function buildDbAggregate(orgId: string, now: Date = new Date()): P
     taxAmount: parseFloat(row.taxAmount),
     totalAmount: parseFloat(row.totalAmount),
     hasReceipt: Boolean(row.attachmentId),
-    source: row.source === "whatsapp" ? "whatsapp" : row.source === "manual" ? "manual" : "bank_feed",
+    // FinAI's own bills never come from a bank feed: keep how each one arrived.
+    source: row.source === "ocr_upload" ? "upload" : row.source,
     notes: row.notes ?? undefined,
   }));
 
@@ -171,7 +182,9 @@ export async function buildDbAggregate(orgId: string, now: Date = new Date()): P
     c.invoiceCount += 1;
     customerMap.set(inv.customerId, c);
   }
-  const customers = Array.from(customerMap.values()).sort((a, b) => b.totalRevenue - a.totalRevenue);
+  const customers = Array.from(customerMap.values()).sort(
+    (a, b) => b.totalRevenue - a.totalRevenue,
+  );
 
   // ── Category breakdown (this vs last month) ──────────────────────────────
   const breakdownByCode = new Map<string, { lastMonth: number }>();
@@ -213,7 +226,9 @@ export async function buildDbAggregate(orgId: string, now: Date = new Date()): P
     v.expenseCount += 1;
     vmap.set(e.vendorId, v);
   }
-  const topVendors = Array.from(vmap.values()).sort((a, b) => b.totalSpend - a.totalSpend).slice(0, 10);
+  const topVendors = Array.from(vmap.values())
+    .sort((a, b) => b.totalSpend - a.totalSpend)
+    .slice(0, 10);
 
   // ── Receivables → top overdue ────────────────────────────────────────────
   const topOverdue: InvoiceRecord[] = receivables.items
@@ -254,16 +269,27 @@ export async function buildDbAggregate(orgId: string, now: Date = new Date()): P
   const dailyFlow: DailyCashFlow[] = [];
   for (const d = new Date(monthStart); d <= now; d.setDate(d.getDate() + 1)) {
     const date = fmt(d);
-    const outflow = expenses
-      .filter((e) => e.date === date)
-      .reduce((s, e) => s + e.totalAmount, 0);
+    const outflow = expenses.filter((e) => e.date === date).reduce((s, e) => s + e.totalAmount, 0);
     dailyFlow.push({ date, inflow: 0, outflow, net: -outflow });
   }
 
   // ── Monthly trend → MonthlyPnL ───────────────────────────────────────────
   const monthly: MonthlyPnL[] = monthlyTrend.map((m) => {
     const [, mm] = m.month.split("-");
-    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthNames = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
     return {
       monthLabel: monthNames[parseInt(mm, 10) - 1] ?? m.month,
       monthIso: m.month,
@@ -275,7 +301,9 @@ export async function buildDbAggregate(orgId: string, now: Date = new Date()): P
 
   // ── Alerts (lightweight — biggest category jump + worst overdue) ─────────
   const alerts: AnomalyAlert[] = [];
-  const big = byCategory.find((c) => c.vsLastMonthChangePct !== null && c.vsLastMonthChangePct > 50);
+  const big = byCategory.find(
+    (c) => c.vsLastMonthChangePct !== null && c.vsLastMonthChangePct > 50,
+  );
   if (big) {
     alerts.push({
       id: `alert-spike-${big.name}`,
@@ -367,7 +395,8 @@ export async function buildDbAggregate(orgId: string, now: Date = new Date()): P
       all: invoices,
       recent: invoices.slice(0, 8),
       createdMtd: invoices.filter((i) => new Date(i.issueDate) >= monthStart).length,
-      averageValue: invoices.length > 0 ? invoices.reduce((s, i) => s + i.total, 0) / invoices.length : 0,
+      averageValue:
+        invoices.length > 0 ? invoices.reduce((s, i) => s + i.total, 0) / invoices.length : 0,
     },
     expensesData: {
       all: expenses,

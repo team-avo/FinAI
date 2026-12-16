@@ -1,5 +1,6 @@
 import { router } from "./init";
 import { activityRouter } from "./routers/activity";
+import { adminRouter } from "./routers/admin";
 import { aggregateRouter } from "./routers/aggregate";
 import { approvalsRouter } from "./routers/approvals";
 import { bankRouter } from "./routers/bank";
@@ -10,6 +11,7 @@ import { dashboardRouter } from "./routers/dashboard";
 import { dashboardsRouter } from "./routers/dashboards";
 import { expensesRouter } from "./routers/expenses";
 import { gst2bRouter } from "./routers/gst2b";
+import { homeRouter } from "./routers/home";
 import { invoicesRouter } from "./routers/invoices";
 import { itemsRouter } from "./routers/items";
 import { membersRouter } from "./routers/members";
@@ -18,6 +20,7 @@ import { notificationsRouter } from "./routers/notifications";
 import { paymentsRouter } from "./routers/payments";
 import { reportsRouter } from "./routers/reports";
 import { settingsRouter } from "./routers/settings";
+import { signupsRouter } from "./routers/signups";
 import { whatsappRouter } from "./routers/whatsapp";
 import { zohoRouter } from "./routers/zoho";
 
@@ -43,6 +46,9 @@ export const appRouter = router({
   zoho: zohoRouter,
   whatsapp: whatsappRouter,
   billInbox: billInboxRouter,
+  signups: signupsRouter,
+  admin: adminRouter,
+  home: homeRouter,
 });
 
 export type AppRouter = typeof appRouter;

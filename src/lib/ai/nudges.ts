@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
+import { reconcileItc } from "@/lib/accounting/reports/itc-recon";
+import { getOutstandingReceivables } from "@/lib/accounting/reports/outstanding";
 import { db } from "@/lib/db/client";
 import { gstr2bEntries, memberships, notifications } from "@/lib/db/schema";
 import { createNotification } from "@/lib/trpc/routers/notifications";
-import { getOutstandingReceivables } from "@/lib/accounting/reports/outstanding";
-import { reconcileItc } from "@/lib/accounting/reports/itc-recon";
 import { formatINR } from "@/lib/utils";
 
 function round2(v: number) {
@@ -31,8 +31,18 @@ export interface Nudge {
 }
 
 const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 function dueLabel(daysLeft: number): string {

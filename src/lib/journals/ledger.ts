@@ -212,12 +212,6 @@ export function zohoAccount(a: ZohoChartOfAccount): LedgerAccount {
   };
 }
 
-interface ZohoAccountTransaction {
-  debit_amount?: number | string;
-  credit_amount?: number | string;
-  transaction_status?: string;
-}
-
 interface ZohoJournal {
   journal_id: string;
   entry_number?: string;
@@ -256,25 +250,18 @@ export function zohoLedger(conn: ZohoConnection): Ledger {
     },
 
     async debitMinusCredit(account) {
-      // Every transaction on the account, with its debit and credit spelled out.
-      let total = 0;
-      for (let page = 1; page <= 10; page++) {
-        const data = await zohoFetch<{
-          transactions?: ZohoAccountTransaction[];
-          page_context?: { has_more_page?: boolean };
-        }>(conn, "/chartofaccounts/accounttransactions", {
-          query: { account_id: account.id, page, per_page: 200 },
-        });
-        if (!Array.isArray(data.transactions)) {
-          throw new Error("Zoho didn't return the account's transactions.");
-        }
-        for (const t of data.transactions) {
-          if (t.transaction_status === "draft" || t.transaction_status === "void") continue;
-          total += Number(t.debit_amount ?? 0) - Number(t.credit_amount ?? 0);
-        }
-        if (!data.page_context?.has_more_page) break;
+      // Zoho gives the balance as a positive closing_balance plus the side it
+      // sits on (isdebit). The account's own transaction list is cut short, so
+      // adding it up would be wrong.
+      const data = await zohoFetch<{
+        chart_of_account?: { closing_balance?: number | string; isdebit?: boolean };
+      }>(conn, `/chartofaccounts/${account.id}`);
+      const a = data.chart_of_account;
+      if (a?.closing_balance == null) {
+        throw new Error("Zoho didn't return the account's balance.");
       }
-      return Math.round(total * 100) / 100;
+      const amount = Math.abs(Number(String(a.closing_balance).replace(/,/g, "")) || 0);
+      return Math.round((a.isdebit ? amount : -amount) * 100) / 100;
     },
 
     async post(entry) {

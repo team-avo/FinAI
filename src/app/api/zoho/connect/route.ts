@@ -1,5 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { randomBytes, createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
+import { type NextRequest, NextResponse } from "next/server";
 import { getSessionOrg } from "@/lib/auth/session-org";
 import { buildAuthorizationUrl } from "@/lib/zoho/auth";
 
@@ -30,10 +30,16 @@ export async function GET(req: NextRequest) {
   }
 
   if (!process.env.ZOHO_CLIENT_ID || !process.env.ZOHO_CLIENT_SECRET) {
-    return NextResponse.json(
-      { error: "ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET not set on server" },
-      { status: 500 },
+    // Send the person back to Settings with a message they can act on, not a
+    // raw JSON error. The missing key names go to the server log for us.
+    console.error("[zoho/connect] ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET not set on server");
+    const url = new URL(`${appBaseUrl(req)}/settings`);
+    url.searchParams.set("tab", "integrations");
+    url.searchParams.set(
+      "zoho_error",
+      "Zoho Books isn't set up on this server yet. Please contact FinAI support.",
     );
+    return NextResponse.redirect(url);
   }
 
   const nonce = randomBytes(16).toString("hex");

@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 
 describe("runFinAIAgent", () => {
-  it("asks Claude Opus 5.5 with refusal fallbacks, the tools as JSON schema, and medium effort", async () => {
+  it("asks Claude Opus 5.5 with refusal fallbacks, the tools as JSON schema, medium effort and caching", async () => {
     create.mockResolvedValue(answer("Hi"));
     await ask();
     const req = create.mock.calls[0][0];
@@ -44,7 +44,9 @@ describe("runFinAIAgent", () => {
       output_config: { effort: "medium" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: "You are FinAI.",
+      // The instructions and tools are cached, and so is the conversation.
+      system: [{ type: "text", text: "You are FinAI.", cache_control: { type: "ephemeral" } }],
+      cache_control: { type: "ephemeral" },
     });
     expect(req.tools[0]).toMatchObject({
       name: "createZohoClient",
@@ -71,6 +73,21 @@ describe("runFinAIAgent", () => {
         { type: "tool_result", tool_use_id: "t1", content: "Created client Sunrise Dental." },
       ],
     });
+  });
+
+  it("replies with what Claude says after its last tool call, not its working notes", async () => {
+    execute.mockResolvedValue("Created client Sunrise Dental.");
+    const withNote = toolUse({ name: "Sunrise Dental" });
+    create
+      .mockResolvedValueOnce({
+        ...withNote,
+        content: [
+          { type: "text", text: "The user named Sunrise Dental — matches." },
+          ...withNote.content,
+        ],
+      })
+      .mockResolvedValueOnce(answer("Done: Sunrise Dental is in Zoho."));
+    expect(await ask()).toEqual({ text: "Done: Sunrise Dental is in Zoho.", refused: false });
   });
 
   it("never runs a tool with input that doesn't match its schema", async () => {

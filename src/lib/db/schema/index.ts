@@ -17,3 +17,5 @@ export * from "./trust-graph";
 export * from "./users";
 export * from "./whatsapp";
 export * from "./zoho";
+export * from "./platform-admins";
+export * from "./signups";
