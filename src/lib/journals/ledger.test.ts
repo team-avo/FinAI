@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls = vi.hoisted(
   () => [] as { path: string; method?: string; body?: unknown; query?: unknown }[],
 );
-const replies = vi.hoisted(() => ({ journalStatus: "draft", pages: [] as unknown[] }));
+const replies = vi.hoisted(() => ({
+  journalStatus: "draft",
+  accounts: {} as Record<string, unknown>,
+}));
 
 vi.mock("@/lib/zoho/client", () => ({
   zohoFetch: async (
@@ -26,8 +29,8 @@ vi.mock("@/lib/zoho/client", () => ({
         },
       };
     }
-    if (path === "/chartofaccounts/accounttransactions") {
-      return replies.pages[(opts.query?.page ?? 1) - 1];
+    if (path.startsWith("/chartofaccounts/")) {
+      return replies.accounts[path.slice("/chartofaccounts/".length)] ?? {};
     }
     return {};
   },
@@ -50,7 +53,7 @@ const ledger = zohoLedger({ id: "conn1" } as ZohoConnection);
 beforeEach(() => {
   calls.length = 0;
   replies.journalStatus = "draft";
-  replies.pages = [];
+  replies.accounts = {};
 });
 
 describe("journals in Zoho Books", () => {
@@ -114,36 +117,25 @@ describe("journals in Zoho Books", () => {
     expect(wallet).toMatchObject({ id: "w1", group: "asset", isCashOrBank: false });
   });
 
-  it("adds up the account's debits and credits across pages", async () => {
-    replies.pages = [
-      {
-        transactions: [
-          { debit_amount: 5000, credit_amount: 0 },
-          { debit_amount: 0, credit_amount: "1000" },
-        ],
-        page_context: { has_more_page: true },
-      },
-      {
-        transactions: [
-          { debit_amount: 0, credit_amount: 250.5 },
-          { debit_amount: 9999, credit_amount: 0, transaction_status: "draft" },
-        ],
-        page_context: { has_more_page: false },
-      },
-    ];
-    const balance = await ledger.debitMinusCredit({
-      id: "w1",
-      name: "Rapido Wallet",
-      group: "asset",
-    });
-    expect(balance).toBe(3749.5);
-    expect(calls[0].query).toMatchObject({ account_id: "w1", page: 1 });
+  it("reads the balance from Zoho's closing balance and its side", async () => {
+    // As Zoho sends it: always positive, with isdebit saying which side.
+    replies.accounts = {
+      w1: { chart_of_account: { closing_balance: 4000, isdebit: true } },
+      d1: { chart_of_account: { closing_balance: "20,000.50", isdebit: false } },
+    };
+    expect(await ledger.debitMinusCredit({ id: "w1", name: "Rapido Wallet", group: "asset" })).toBe(
+      4000,
+    );
+    expect(await ledger.debitMinusCredit({ id: "d1", name: "Loan", group: "liability" })).toBe(
+      -20000.5,
+    );
+    expect(calls[0]).toMatchObject({ path: "/chartofaccounts/w1" });
   });
 
-  it("says so rather than showing ₹0 when Zoho returns no transaction list", async () => {
-    replies.pages = [{}];
+  it("says so rather than showing ₹0 when Zoho returns no balance", async () => {
+    replies.accounts = { w1: { chart_of_account: {} } };
     await expect(ledger.debitMinusCredit({ id: "w1", name: "W", group: "asset" })).rejects.toThrow(
-      "Zoho didn't return the account's transactions.",
+      "Zoho didn't return the account's balance.",
     );
   });
 });
