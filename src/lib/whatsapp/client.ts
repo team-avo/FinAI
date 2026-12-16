@@ -16,6 +16,13 @@ export interface WATemplateMessage {
   components?: unknown[];
 }
 
+export interface WAImageMessage {
+  to: string;
+  /** Media id from {@link uploadMedia} (a JPEG or PNG). */
+  mediaId: string;
+  caption?: string;
+}
+
 export interface WADocumentMessage {
   to: string;
   /** Media id from {@link uploadMedia}. */
@@ -83,6 +90,19 @@ export async function sendTextMessage({ to, text }: WATextMessage) {
     to,
     type: "text",
     text: { body: text, preview_url: false },
+  });
+}
+
+/**
+ * Marks the sender's message read and shows "typing…" in their chat until
+ * FinAI's next message arrives or 25 seconds pass, whichever comes first.
+ */
+export async function showTyping(messageId: string) {
+  return waFetch(`/${PHONE_ID}/messages`, {
+    messaging_product: "whatsapp",
+    status: "read",
+    message_id: messageId,
+    typing_indicator: { type: "text" },
   });
 }
 
@@ -168,6 +188,17 @@ export async function sendDocument({ to, mediaId, filename, caption }: WADocumen
     to,
     type: "document",
     document: { id: mediaId, filename, caption },
+  });
+}
+
+/** Send a picture (uploaded with {@link uploadMedia}), with an optional caption. */
+export async function sendImage({ to, mediaId, caption }: WAImageMessage) {
+  return waFetch(`/${PHONE_ID}/messages`, {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "image",
+    image: { id: mediaId, caption },
   });
 }
 

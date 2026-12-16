@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, lt, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { type BankStatementUpload, bankStatementUploads } from "@/lib/db/schema";
+import {
+  type BankStatementUpload,
+  bankStatementUploads,
+  type LockedStatementFile,
+  lockedStatementFiles,
+} from "@/lib/db/schema";
 import { formatRange } from "./periods";
-import { type ParsedStatement, parseStatementSheet, type StatementResult } from "./statement";
-import { readStatementPdf } from "./statement-pdf";
+import { type ParsedStatement, parseStatementSheet } from "./statement";
+import { type PdfResult, readStatementPdf } from "./statement-pdf";
 
 /**
  * A statement file sent on WhatsApp: what kind of file it is, reading it, and
@@ -31,15 +36,17 @@ export function statementFileKind(mimeType: string, fileName = ""): StatementFil
   return null;
 }
 
-export type ReadResult = StatementResult | { ok: "bill" };
+export type ReadResult = PdfResult;
 
+/** Read a statement file. A password-locked PDF is opened with `password` first. */
 export function readStatementFile(
   kind: StatementFileKind,
   buffer: Buffer,
   today: string,
+  password?: string,
 ): Promise<ReadResult> {
   return kind === "pdf"
-    ? readStatementPdf(buffer, today)
+    ? readStatementPdf(buffer, today, password)
     : Promise.resolve(parseStatementSheet(buffer, today));
 }
 
@@ -149,4 +156,74 @@ export async function findStatementUpload(args: {
     .orderBy(desc(bankStatementUploads.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+/** How long a locked PDF waits for its password. */
+export const LOCKED_FILE_WAIT_MS = 60 * 60 * 1000;
+const LOCKED_FILE_KEEP_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Keep a password-locked PDF, still encrypted, until the sender replies with
+ * the password. A newer locked file from the same number replaces it, and
+ * anything older than a day is cleared out.
+ */
+export async function saveLockedStatement(args: {
+  orgId: string;
+  sender: string;
+  fileName: string;
+  file: Buffer;
+  caption?: string;
+  now?: Date;
+}): Promise<LockedStatementFile> {
+  const now = args.now ?? new Date();
+  await db
+    .delete(lockedStatementFiles)
+    .where(
+      or(
+        and(
+          eq(lockedStatementFiles.orgId, args.orgId),
+          eq(lockedStatementFiles.sender, args.sender),
+        ),
+        lt(lockedStatementFiles.createdAt, new Date(now.getTime() - LOCKED_FILE_KEEP_MS)),
+      ),
+    );
+  const [row] = await db
+    .insert(lockedStatementFiles)
+    .values({
+      orgId: args.orgId,
+      sender: args.sender,
+      fileName: args.fileName.slice(0, 255),
+      fileSha256: fileSha256(args.file),
+      file: args.file,
+      caption: args.caption?.trim() || null,
+      createdAt: now,
+    })
+    .returning();
+  return row;
+}
+
+/** The locked PDF this number sent within the last hour, waiting for its password. */
+export async function findLockedStatement(args: {
+  orgId: string;
+  sender: string;
+  now?: Date;
+}): Promise<LockedStatementFile | null> {
+  const since = new Date((args.now ?? new Date()).getTime() - LOCKED_FILE_WAIT_MS);
+  const [row] = await db
+    .select()
+    .from(lockedStatementFiles)
+    .where(
+      and(
+        eq(lockedStatementFiles.orgId, args.orgId),
+        eq(lockedStatementFiles.sender, args.sender),
+        gte(lockedStatementFiles.createdAt, since),
+      ),
+    )
+    .orderBy(desc(lockedStatementFiles.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function dropLockedStatement(id: string): Promise<void> {
+  await db.delete(lockedStatementFiles).where(eq(lockedStatementFiles.id, id));
 }

@@ -28,7 +28,11 @@ export type PickedAccount =
   | { kind: "choose" }
   | { kind: "unknown_id" };
 
-/** The account a statement belongs to, when that's clear without asking. */
+/**
+ * The account a statement goes into: the one the user named, or the one whose
+ * number matches the statement's. Never just the only account there is: a
+ * statement for an account Zoho doesn't have yet would land in the wrong one.
+ */
 export function pickAccount(
   accounts: ZohoBankAccount[],
   accountId?: string,
@@ -38,7 +42,6 @@ export function pickAccount(
     const account = accounts.find((a) => a.account_id === accountId);
     return account ? { kind: "account", account } : { kind: "unknown_id" };
   }
-  if (accounts.length === 1) return { kind: "account", account: accounts[0] };
   if (accountLast4) {
     const matches = accounts.filter((a) =>
       (a.account_number ?? "").replace(/\D/g, "").endsWith(accountLast4),

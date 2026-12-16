@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -164,6 +165,113 @@ export const bankStatementUploads = pgTable(
 );
 
 export type BankStatementUpload = typeof bankStatementUploads.$inferSelect;
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * A password-locked statement PDF sent on WhatsApp, waiting for its password.
+ * The file stays encrypted here and is deleted once it's opened or dropped,
+ * and after a day at most. The password itself is never stored.
+ */
+export const lockedStatementFiles = pgTable(
+  "locked_statement_files",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** The WhatsApp number that sent it, digits only. */
+    sender: varchar("sender", { length: 32 }).notNull(),
+    fileName: varchar("file_name", { length: 255 }).notNull(),
+    fileSha256: varchar("file_sha256", { length: 64 }).notNull(),
+    file: bytea("file").notNull(),
+    /** The message sent with the file, if any (which account it's for, say). */
+    caption: text("caption"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("locked_statement_files_sender_idx").on(t.orgId, t.sender, t.createdAt)],
+);
+
+export type LockedStatementFile = typeof lockedStatementFiles.$inferSelect;
+
+/**
+ * The category FinAI suggested for one uncategorised bank line, as shown to
+ * the user on WhatsApp (by line number within its batch), and what became of
+ * it once they said OK.
+ */
+export const bankLineCategories = pgTable(
+  "bank_line_categories",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** One set of suggestions shown together. */
+    batchId: varchar("batch_id", { length: 32 }).notNull(),
+    /** The line's number in the batch, as the user sees it. */
+    lineNo: integer("line_no").notNull(),
+    /** The uncategorised line in Zoho. */
+    zohoTransactionId: varchar("zoho_transaction_id", { length: 64 }).notNull(),
+    /** The bank or card account the line is in. */
+    zohoAccountId: varchar("zoho_account_id", { length: 32 }).notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    amount: numeric("amount", { precision: 15, scale: 2 }).notNull(),
+    direction: varchar("direction", { length: 3 }).notNull().$type<"in" | "out">(),
+    description: text("description"),
+    referenceNumber: varchar("reference_number", { length: 120 }),
+    /** Who was paid, or who paid: "Swiggy", "Acme Labs". */
+    counterparty: varchar("counterparty", { length: 255 }).notNull(),
+    /** expense, client_payment, own_transfer, … (see bank/categorise.ts), or unknown. */
+    kind: varchar("kind", { length: 32 }).notNull(),
+    /** The Zoho account it's filed under, for kinds that need one. */
+    categoryAccountId: varchar("category_account_id", { length: 32 }),
+    categoryName: varchar("category_name", { length: 255 }),
+    /** rule: a mapping the user taught earlier; ai: FinAI is sure; guess: FinAI's best guess, for the user to check; user: set in chat. */
+    source: varchar("source", { length: 8 }).notNull(),
+    /** suggested → recording → recorded | failed; left: for the user to match in Zoho. */
+    status: varchar("status", { length: 16 }).notNull().default("suggested"),
+    /** Why Zoho refused it, when status is failed. */
+    error: text("error"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    recordedAt: timestamp("recorded_at"),
+  },
+  (t) => [
+    uniqueIndex("bank_line_categories_tx_idx").on(t.orgId, t.zohoTransactionId),
+    index("bank_line_categories_batch_idx").on(t.orgId, t.batchId, t.lineNo),
+  ],
+);
+
+export type BankLineCategory = typeof bankLineCategories.$inferSelect;
+export type NewBankLineCategory = typeof bankLineCategories.$inferInsert;
+
+/**
+ * How a business files payments to or from someone, learned from what they
+ * confirmed on WhatsApp ("Swiggy is Meals and Entertainment"), so the next
+ * statement is sorted the same way without asking.
+ */
+export const bankCategoryRules = pgTable(
+  "bank_category_rules",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** The counterparty, lower-cased and trimmed. */
+    counterparty: varchar("counterparty", { length: 255 }).notNull(),
+    direction: varchar("direction", { length: 3 }).notNull().$type<"in" | "out">(),
+    kind: varchar("kind", { length: 32 }).notNull(),
+    categoryAccountId: varchar("category_account_id", { length: 32 }),
+    categoryName: varchar("category_name", { length: 255 }),
+    /** The WhatsApp number that taught it. */
+    createdBy: varchar("created_by", { length: 32 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("bank_category_rules_key_idx").on(t.orgId, t.direction, t.counterparty)],
+);
+
+export type BankCategoryRule = typeof bankCategoryRules.$inferSelect;
 
 export type BankTransaction = typeof bankTransactions.$inferSelect;
 export type NewBankTransaction = typeof bankTransactions.$inferInsert;

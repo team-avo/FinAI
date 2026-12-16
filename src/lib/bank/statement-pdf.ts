@@ -1,4 +1,5 @@
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { z } from "zod";
 import { anthropic } from "@/lib/ai/claude";
 import {
@@ -26,8 +27,7 @@ export const STATEMENT_PDF_MODEL = "claude-haiku-5-5";
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const READ_TIMEOUT_MS = 150_000;
 
-const SEND_SHEET =
-  "Please send the Excel or CSV download from net banking instead, or a PDF without a password.";
+const SEND_SHEET = "Please send the Excel or CSV download from net banking instead.";
 
 const PdfReading = z.object({
   kind: z.enum(["bank_statement", "credit_card_statement", "bill_or_invoice", "other"]),
@@ -60,10 +60,51 @@ Copy every line on every page. Never skip, merge, round or invent a line. Leave 
 
 If it is not a statement, give its kind, accountLast4 null and an empty lines list.`;
 
-export type PdfResult = StatementResult | { ok: "bill" };
+export type PdfResult =
+  | StatementResult
+  /** A bill, not a statement: the (unlocked) PDF goes to expense recording. */
+  | { ok: "bill"; pdf: Buffer }
+  /** Locked with a password, and the one given (if any) didn't open it. */
+  | { ok: "locked"; wrongPassword: boolean };
+
+/** Whether a PDF is encrypted. Some are only locked against printing and open without a password. */
+export function isEncryptedPdf(buffer: Buffer): boolean {
+  return buffer.includes("/Encrypt");
+}
+
+export type UnlockResult =
+  | { ok: true; pdf: Buffer }
+  | { ok: false; reason: "needs_password" | "wrong_password" | "unreadable" };
+
+/**
+ * Open a password-locked PDF and return an unlocked copy, for reading only.
+ * The password is used here and nowhere else: never stored, logged or sent
+ * to the AI.
+ */
+export async function unlockPdf(buffer: Buffer, password?: string): Promise<UnlockResult> {
+  if (!isEncryptedPdf(buffer)) return { ok: true, pdf: buffer };
+  try {
+    const opened = await PDFDocument.load(buffer, { password: password ?? "" });
+    // Saving the opened file can lock it again with the same password, so
+    // copy its pages into a new, unlocked one.
+    const copy = await PDFDocument.create();
+    for (const page of await copy.copyPages(opened, opened.getPageIndices())) copy.addPage(page);
+    return { ok: true, pdf: Buffer.from(await copy.save()) };
+  } catch (err) {
+    // pdf-lib says "NEEDS PASSWORD" or "Password incorrect".
+    if (/password/i.test(err instanceof Error ? err.message : "")) {
+      return { ok: false, reason: password ? "wrong_password" : "needs_password" };
+    }
+    console.error("[statement-pdf] couldn't open an encrypted PDF:", err);
+    return { ok: false, reason: "unreadable" };
+  }
+}
 
 /** Convert Claude's reading into checked statement lines. */
-export function fromPdfReading(reading: PdfReading, today: string): PdfResult {
+export function fromPdfReading(
+  reading: PdfReading,
+  today: string,
+): StatementResult | { ok: "bill" } {
   if (reading.kind === "bill_or_invoice") return { ok: "bill" };
   if (reading.kind === "other") {
     return {
@@ -106,18 +147,30 @@ export function fromPdfReading(reading: PdfReading, today: string): PdfResult {
   return result;
 }
 
-/** Read a PDF statement (or recognise a bill). */
-export async function readStatementPdf(buffer: Buffer, today: string): Promise<PdfResult> {
+/**
+ * Read a PDF statement (or recognise a bill). A password-locked PDF is opened
+ * with `password` first; without the right one it comes back as locked.
+ */
+export async function readStatementPdf(
+  buffer: Buffer,
+  today: string,
+  password?: string,
+): Promise<PdfResult> {
   if (buffer.length > MAX_PDF_BYTES) {
     return { ok: false, reason: `That PDF is too large for me to read. ${SEND_SHEET}` };
   }
-  if (buffer.includes("/Encrypt")) {
-    return { ok: false, reason: `That PDF is locked with a password. ${SEND_SHEET}` };
+  const unlocked = await unlockPdf(buffer, password);
+  if (!unlocked.ok) {
+    if (unlocked.reason === "unreadable") {
+      return { ok: false, reason: `I couldn't open that PDF. ${SEND_SHEET}` };
+    }
+    return { ok: "locked", wrongPassword: unlocked.reason === "wrong_password" };
   }
+  const pdf = unlocked.pdf;
 
   let message: Awaited<ReturnType<ReturnType<typeof read>["finalMessage"]>>;
   try {
-    message = await read(buffer).finalMessage();
+    message = await read(pdf).finalMessage();
   } catch (err) {
     console.error("[statement-pdf] couldn't read the PDF:", err);
     return { ok: false, reason: `I couldn't read that PDF just now. ${SEND_SHEET}` };
@@ -131,7 +184,8 @@ export async function readStatementPdf(buffer: Buffer, today: string): Promise<P
   if (message.stop_reason === "refusal" || !message.parsed_output) {
     return { ok: false, reason: `I couldn't read that PDF. ${SEND_SHEET}` };
   }
-  return fromPdfReading(message.parsed_output, today);
+  const result = fromPdfReading(message.parsed_output, today);
+  return result.ok === "bill" ? { ok: "bill", pdf } : result;
 }
 
 function read(buffer: Buffer) {

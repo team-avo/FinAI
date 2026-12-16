@@ -16,8 +16,10 @@ describe("pickAccount", () => {
   const hdfc = account("1", "XXXXXXXXXX5678");
   const icici = account("2", "000405001234");
 
-  it("uses the only account there is", () => {
-    expect(pickAccount([hdfc], undefined, null)).toEqual({ kind: "account", account: hdfc });
+  it("asks even when there's only one account, unless the number matches", () => {
+    expect(pickAccount([hdfc], undefined, null)).toEqual({ kind: "choose" });
+    expect(pickAccount([hdfc], undefined, "1234")).toEqual({ kind: "choose" });
+    expect(pickAccount([hdfc], undefined, "5678")).toEqual({ kind: "account", account: hdfc });
   });
 
   it("matches the account number printed on the statement", () => {

@@ -1,22 +1,33 @@
 import { and, desc, eq } from "drizzle-orm";
 import { indiaDate } from "@/lib/bank/periods";
+import { isEncryptedPdf, unlockPdf } from "@/lib/bank/statement-pdf";
 import {
   describeStatement,
+  dropLockedStatement,
   fileSha256,
+  findLockedStatement,
   readStatementFile,
+  type StatementFileKind,
+  saveLockedStatement,
   saveStatementUpload,
   statementFileKind,
 } from "@/lib/bank/statement-upload";
 import { db } from "@/lib/db/client";
-import { aiConversations, aiMessages } from "@/lib/db/schema";
+import { aiConversations, aiMessages, type LockedStatementFile } from "@/lib/db/schema";
 import { isReadableImage, runWhatsAppAgent, type WhatsAppImage, type WhatsAppPdf } from "./agent";
-import { downloadMedia, sendTextMessage } from "./client";
+import { downloadMedia, sendTextMessage, showTyping } from "./client";
 import {
   isInvoiceSender,
   parseDecisionText,
   resolveInvoiceApprovalById,
   resolvePendingInvoiceByText,
 } from "./invoice-approval";
+import {
+  looksLikePassword,
+  passwordCandidates,
+  withoutPassword,
+  withoutPasswordAttempts,
+} from "./pdf-password";
 import { transcribeAudio } from "./transcribe";
 
 /**
@@ -55,9 +66,169 @@ const BILL_PHOTO_PROMPT =
 const BILL_PDF_PROMPT =
   "I'm sending a bill/receipt as a PDF. Read it and record it as an expense: extract the vendor, date, base amount, GST (CGST/SGST/IGST), and — important for tax credit — the vendor's GSTIN and the invoice number. If anything is unclear or a field is missing, ask me instead of guessing.";
 
+const LOCKED_PDF =
+  "This PDF is locked with a password. Reply with just the password and I'll open it. I only use it to open " +
+  "this file: it isn't saved or shown to the AI, and you can delete your message afterwards. Send CANCEL to drop the file.";
+
+const LOCKED_PDF_CAPTION =
+  "This PDF is locked with a password, and nothing in your message opened it. Reply with just the password " +
+  "and I'll open it. I only use it to open this file: it isn't saved or shown to the AI. Send CANCEL to drop the file.";
+
+const WRONG_PASSWORD =
+  "That password didn't open the PDF. Please check it and send it again, or send CANCEL to drop the file.";
+
+const SEND_SHEET = "Please send the Excel or CSV download from net banking instead.";
+
 const reply = (to: string, text: string) => sendTextMessage({ to, text });
 
+/** What goes to the agent: the text kept in the chat history, and what Claude reads. */
+interface AgentTurn {
+  userText: string;
+  modelText: string;
+  pdf?: WhatsAppPdf;
+}
+
+/** Either a turn for the agent, or a reply that ends the message here. */
+type Step = AgentTurn | { reply: string };
+
+/**
+ * Read a statement (or bill) file that's already unlocked, keep the statement
+ * until it's imported, and say what to tell the agent.
+ */
+async function readStatement(args: {
+  from: string;
+  kind: StatementFileKind;
+  file: Buffer;
+  /** Of the file as it was sent, so sending it again is recognised. */
+  sha256: string;
+  fileName: string;
+  caption: string;
+}): Promise<Step> {
+  const { from, fileName, caption } = args;
+  const read = await readStatementFile(args.kind, args.file, indiaDate());
+  if (read.ok === "locked") return { reply: `I couldn't open that PDF. ${SEND_SHEET}` };
+  if (read.ok === "bill") {
+    return {
+      pdf: { base64: read.pdf.toString("base64") },
+      userText: caption ? `[Sent a bill PDF] ${caption}` : "[Sent a bill PDF]",
+      modelText: caption ? `${BILL_PDF_PROMPT}\n\nMy note: ${caption}` : BILL_PDF_PROMPT,
+    };
+  }
+  if (!read.ok) return { reply: read.reason };
+
+  const upload = await saveStatementUpload({
+    orgId: ORG_ID,
+    sender: from,
+    fileName,
+    sha256: args.sha256,
+    statement: read.statement,
+  });
+  return {
+    userText: `[Sent a bank statement: ${fileName}]${caption ? ` ${caption}` : ""}`,
+    modelText:
+      `I'm sending a bank statement, ${fileName}. FinAI has read it: ${describeStatement(read.statement)}. ` +
+      `Upload id: ${upload.id}. Import it into Zoho Books, suggest categories for its transactions, and give me ` +
+      "the money in and out for those dates." +
+      (caption ? `\n\nMy note: ${caption}` : ""),
+  };
+}
+
+/**
+ * Open a locked PDF with no password (some are only locked against printing),
+ * or with a password written in the message sent with it.
+ */
+async function openWithCaption(
+  file: Buffer,
+  caption: string,
+): Promise<{ pdf: Buffer; caption: string } | "locked" | "unreadable"> {
+  const plain = await unlockPdf(file);
+  if (plain.ok) return { pdf: plain.pdf, caption };
+  if (plain.reason === "unreadable") return "unreadable";
+  for (const candidate of passwordCandidates(caption)) {
+    const opened = await unlockPdf(file, candidate);
+    if (opened.ok) return { pdf: opened.pdf, caption: withoutPassword(caption, candidate) };
+    if (opened.reason === "unreadable") return "unreadable";
+  }
+  return "locked";
+}
+
+/** A reply to "this PDF is locked": the password, or CANCEL. */
+async function answerLockedPdf(
+  from: string,
+  locked: LockedStatementFile,
+  text: string,
+): Promise<Step> {
+  if (/^\s*cancel\s*$/i.test(text)) {
+    await dropLockedStatement(locked.id);
+    return { reply: `OK, I've dropped ${locked.fileName}.` };
+  }
+  const opened = await unlockPdf(locked.file, text.trim());
+  if (!opened.ok) {
+    if (opened.reason !== "unreadable") return { reply: WRONG_PASSWORD };
+    await dropLockedStatement(locked.id);
+    return { reply: `I couldn't open that PDF. ${SEND_SHEET}` };
+  }
+  await dropLockedStatement(locked.id);
+  await reply(from, "That opened it. Reading the statement now; this can take up to a minute.");
+  const step = await readStatement({
+    from,
+    kind: "pdf",
+    file: opened.pdf,
+    sha256: locked.fileSha256,
+    fileName: locked.fileName,
+    caption: locked.caption ?? "",
+  });
+  // The chat history records that a password was sent, never the password.
+  return "reply" in step
+    ? step
+    : { ...step, userText: `[Sent the password for ${locked.fileName}] ${step.userText}` };
+}
+
+/** Messages FinAI replies to. Reactions, stickers and the like get no reply. */
+function willAnswer(message: WhatsAppInbound): boolean {
+  switch (message.type) {
+    case "text":
+      return Boolean(message.text?.body?.trim());
+    case "image":
+    case "document":
+    case "audio":
+    case "voice":
+      return true;
+    case "interactive":
+      return (message.interactive?.button_reply?.id ?? "").startsWith("inv_");
+    default:
+      return false;
+  }
+}
+
+/** Typing indicators last 25 seconds at most, so long work renews them. */
+const TYPING_REFRESH_MS = 20_000;
+
+/**
+ * Shows "typing…" in the sender's chat while FinAI works, renewed until the
+ * work is done. Returns a function that stops renewing it. Never delays or
+ * breaks the reply: a failure is only logged.
+ */
+function keepTyping(messageId: string): () => void {
+  const warn = (err: unknown) =>
+    console.warn(
+      "[whatsapp] couldn't show typing:",
+      err instanceof Error ? err.message : String(err),
+    );
+  const show = () => {
+    try {
+      showTyping(messageId).catch(warn);
+    } catch (err) {
+      warn(err);
+    }
+  };
+  show();
+  const timer = setInterval(show, TYPING_REFRESH_MS);
+  return () => clearInterval(timer);
+}
+
 export async function handleWhatsAppMessage(message: WhatsAppInbound): Promise<void> {
+  const stopTyping = message.id && willAnswer(message) ? keepTyping(message.id) : () => {};
   try {
     await handle(message);
   } catch (err) {
@@ -70,6 +241,8 @@ export async function handleWhatsAppMessage(message: WhatsAppInbound): Promise<v
     } catch {
       // WhatsApp itself is failing; the error above is in the logs.
     }
+  } finally {
+    stopTyping();
   }
 }
 
@@ -102,42 +275,71 @@ async function handle(message: WhatsAppInbound): Promise<void> {
       : null;
 
   if (type === "text") {
-    userText = message.text?.body ?? "";
-    modelText = userText;
+    const text = message.text?.body ?? "";
+    // Waiting for the password to a locked PDF? A one-word reply is that
+    // password (or CANCEL); it's used to open the file and goes no further.
+    // (YES / NO still answer a pending invoice; CANCEL drops the waiting PDF.)
+    const cancel = /^\s*cancel\s*$/i.test(text);
+    const locked =
+      canInvoice && looksLikePassword(text) && (cancel || !parseDecisionText(text))
+        ? await findLockedStatement({ orgId: ORG_ID, sender: from })
+        : null;
+    if (locked) {
+      const step = await answerLockedPdf(from, locked, text);
+      if ("reply" in step) {
+        await reply(from, step.reply);
+        return;
+      }
+      ({ userText, modelText, pdf } = step);
+    } else {
+      userText = text;
+      modelText = text;
+    }
   } else if (fileKind && doc?.id) {
     // A team member's PDF, Excel or CSV: a bank statement to import, or a bill PDF.
     const fileName = doc.filename?.trim() || (fileKind === "pdf" ? "statement.pdf" : "statement");
-    const caption = doc.caption ?? "";
+    let caption = doc.caption?.trim() ?? "";
+    // Meta's media link expires after about 5 minutes, so fetch it now.
+    const original = await downloadMedia(doc.id);
+    let file = original;
+    if (fileKind === "pdf" && isEncryptedPdf(original)) {
+      const opened = await openWithCaption(original, caption);
+      if (opened === "unreadable") {
+        await reply(from, `I couldn't open that PDF. ${SEND_SHEET}`);
+        return;
+      }
+      if (opened === "locked") {
+        await saveLockedStatement({
+          orgId: ORG_ID,
+          sender: from,
+          fileName,
+          file: original,
+          caption: withoutPasswordAttempts(caption),
+        });
+        await reply(from, caption ? LOCKED_PDF_CAPTION : LOCKED_PDF);
+        return;
+      }
+      ({ pdf: file, caption } = opened);
+    }
     await reply(
       from,
       fileKind === "pdf"
         ? "Reading the PDF. This can take up to a minute."
         : "Reading the statement…",
     );
-    // Meta's media link expires after about 5 minutes, so fetch it now.
-    const buffer = await downloadMedia(doc.id);
-    const read = await readStatementFile(fileKind, buffer, indiaDate());
-    if (read.ok === "bill") {
-      pdf = { base64: buffer.toString("base64") };
-      userText = caption ? `[Sent a bill PDF] ${caption}` : "[Sent a bill PDF]";
-      modelText = caption ? `${BILL_PDF_PROMPT}\n\nMy note: ${caption}` : BILL_PDF_PROMPT;
-    } else if (!read.ok) {
-      await reply(from, read.reason);
+    const step = await readStatement({
+      from,
+      kind: fileKind,
+      file,
+      sha256: fileSha256(original),
+      fileName,
+      caption,
+    });
+    if ("reply" in step) {
+      await reply(from, step.reply);
       return;
-    } else {
-      const upload = await saveStatementUpload({
-        orgId: ORG_ID,
-        sender: from,
-        fileName,
-        sha256: fileSha256(buffer),
-        statement: read.statement,
-      });
-      userText = `[Sent a bank statement: ${fileName}]${caption ? ` ${caption}` : ""}`;
-      modelText =
-        `I'm sending a bank statement, ${fileName}. FinAI has read it: ${describeStatement(read.statement)}. ` +
-        `Upload id: ${upload.id}. Import it into Zoho Books and give me the P&L for those dates.` +
-        (caption ? `\n\nMy note: ${caption}` : "");
     }
+    ({ userText, modelText, pdf } = step);
   } else if (type === "image" || type === "document") {
     const media = type === "image" ? message.image : message.document;
     const mimeType = media?.mime_type ?? "";

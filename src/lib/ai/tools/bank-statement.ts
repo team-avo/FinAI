@@ -1,11 +1,15 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { describeBatch, suggestCategories } from "@/lib/bank/categorise";
 import { formatDay, formatRange, indiaDate } from "@/lib/bank/periods";
 import { importStatementUpload } from "@/lib/bank/statement-import";
 import { findStatementUpload } from "@/lib/bank/statement-upload";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { createZohoBankAccount, listZohoStatementAccounts } from "@/lib/zoho/bank";
+import { ZohoApiError } from "@/lib/zoho/client";
 import type { ZohoBankAccount } from "@/lib/zoho/types";
+import { SHOW_SUGGESTIONS } from "./bank-categories";
 
 export const importBankStatementParams = z.object({
   accountId: z
@@ -77,15 +81,19 @@ export function buildImportBankStatement(ctx: BankStatementToolContext) {
           return (
             `This statement (${range}) was already imported${u.importedAt ? ` on ${formatDay(indiaDate(u.importedAt))}` : ""}` +
             `${u.zohoAccountName ? ` into ${u.zohoAccountName}` : ""}. Nothing was added again. ` +
-            `If the user wants figures, call getBankPnL with period "custom", from "${upload.dateFrom}", to "${upload.dateTo}".`
+            `If the user wants its lines sorted into categories, call suggestBankCategories with from "${upload.dateFrom}", ` +
+            `to "${upload.dateTo}"${u.zohoAccountId ? `, accountId "${u.zohoAccountId}"` : ""}. ` +
+            `For figures, call getBankPnL with period "custom", from "${upload.dateFrom}", to "${upload.dateTo}".`
           );
         }
         case "choose_account":
           return [
             outcome.unknownId ? "That accountId isn't one of the accounts below." : "",
-            `This statement (${range}) could go into more than one Zoho Books account. If the user has already ` +
-              "named one of these, call importBankStatement again now with its accountId. Otherwise ask which one, " +
-              "listing them by name only. Never guess.",
+            `FinAI needs to know which Zoho Books account this statement (${range}` +
+              `${upload.accountLast4 ? `, account number ending ${upload.accountLast4}` : ""}) goes into. ` +
+              "If the user has already named one of these accounts, call importBankStatement again now with its " +
+              "accountId. If they named an account that isn't listed, offer to add it with addBankAccount and wait " +
+              "for their yes. Otherwise ask which account it's for, listing these by name only. Never guess.",
             ...outcome.accounts.map((a) => `- ${accountLabel(a)}: accountId ${a.account_id}`),
           ]
             .filter(Boolean)
@@ -112,16 +120,100 @@ export function buildImportBankStatement(ctx: BankStatementToolContext) {
             outcome.imported > 0 && outcome.skipped > 0
               ? ` ${outcome.skipped} ${outcome.skipped === 1 ? "was" : "were"} already there and left out, so nothing is counted twice.`
               : "";
-          const lag = outcome.syncFailed
-            ? " FinAI couldn't refresh its copy just now, so the P&L may not include them for a few hours."
-            : "";
-          return (
-            `${added}${skipped}${lag} New lines arrive uncategorised; they're sorted into categories in Zoho Books (Banking). ` +
-            `Next, call getBankPnL with period "custom", from "${upload.dateFrom}", to "${upload.dateTo}", ` +
-            "and reply with this import result followed by the P&L."
-          );
+          if (outcome.syncFailed) {
+            return (
+              `${added}${skipped} FinAI couldn't refresh its copy just now, so it can't sort the lines into ` +
+              "categories yet. Tell the user, and suggest asking again in a few minutes."
+            );
+          }
+          // New lines arrive uncategorised: suggest categories straight away.
+          let sorting: string;
+          try {
+            const suggested = await suggestCategories({
+              orgId: ctx.orgId,
+              conn,
+              range: { from: upload.dateFrom, to: upload.dateTo },
+              accountId: outcome.account.account_id,
+            });
+            sorting =
+              suggested.kind === "suggested"
+                ? `Suggested categories (nothing is recorded in Zoho yet):\n${describeBatch(suggested.lines)}\n\n` +
+                  `Reply with the import result first. Then: ${SHOW_SUGGESTIONS}`
+                : "Every line in this statement is already categorised in Zoho Books. Reply with the import " +
+                  `result, then call getBankPnL with period "custom", from "${upload.dateFrom}", to "${upload.dateTo}".`;
+          } catch (err) {
+            console.error("[importBankStatement] couldn't suggest categories:", err);
+            sorting =
+              "FinAI couldn't suggest categories just now. Reply with the import result and say you'll " +
+              `sort the lines when asked (suggestBankCategories, from "${upload.dateFrom}", to "${upload.dateTo}").`;
+          }
+          return `${added}${skipped}\n\n${sorting}`;
         }
       }
+    },
+  });
+}
+
+export const addBankAccountParams = z.object({
+  name: z
+    .string()
+    .min(2)
+    .max(100)
+    .describe('The account\'s name as the user wants it, e.g. "HDFC Current Account".'),
+  type: z.enum(["bank", "credit_card"]),
+  accountNumberLast4: z
+    .string()
+    .regex(/^\d{4}$/)
+    .optional()
+    .describe("Last four digits of the account or card number, from the statement or the user."),
+  bankName: z.string().max(100).optional(),
+});
+
+/**
+ * Add a bank or credit card account in Zoho Books, for a statement whose
+ * account isn't there yet. Only after the user has said yes.
+ */
+export function buildAddBankAccount(ctx: BankStatementToolContext) {
+  return tool({
+    description:
+      "Add a bank or credit card account in Zoho Books, so a statement can be imported into it. Only call it " +
+      "after the user has agreed to add that account by name. Then import the statement into it.",
+    inputSchema: addBankAccountParams,
+    execute: async (input: z.infer<typeof addBankAccountParams>) => {
+      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
+      if (!conn) {
+        return "No Zoho Books connection for this business yet. Connect Zoho in Settings first.";
+      }
+      const existing = (await listZohoStatementAccounts(conn)).find(
+        (a) => a.account_name.trim().toLowerCase() === input.name.trim().toLowerCase(),
+      );
+      if (existing) {
+        return `Zoho Books already has an account called ${existing.account_name} (accountId ${existing.account_id}). Use that one.`;
+      }
+      let account: ZohoBankAccount;
+      try {
+        account = await createZohoBankAccount(conn, {
+          name: input.name.trim(),
+          type: input.type,
+          last4: input.accountNumberLast4,
+          bankName: input.bankName?.trim() || undefined,
+        });
+      } catch (err) {
+        if (err instanceof ZohoApiError && err.status < 500 && err.reason) {
+          return `Zoho Books didn't add the account: ${err.reason}`;
+        }
+        throw err;
+      }
+      logActivity({
+        orgId: ctx.orgId,
+        actor: ctx.actor,
+        action: "tool:addBankAccount",
+        entityType: "zoho_bank_account",
+        entityRef: account.account_id,
+        input,
+        output: { accountId: account.account_id },
+      }).catch(() => {});
+      return `Added ${accountLabel(account)} to Zoho Books (accountId ${account.account_id}). Now call importBankStatement with this accountId.`;
     },
   });
 }

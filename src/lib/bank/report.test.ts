@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolvePeriod } from "./periods";
 import { computeBankPnL } from "./pnl";
-import { accountLine, formatBankPnLReport, rupees } from "./report";
+import { accountLine, findBalanceAccount, formatBankPnLReport, rupees } from "./report";
 
 describe("rupees", () => {
   it("uses Indian grouping and drops .00", () => {
@@ -106,5 +106,63 @@ describe("accountLine", () => {
     expect(accountLine({ accountId: "a", name: "X", balance: 0, consentExpired: true })).toContain(
       "consent for the feed has expired",
     );
+  });
+});
+
+describe("one account and payments to match", () => {
+  const period = resolvePeriod("custom", "2026-12-11", { from: "2026-10-18", to: "2026-11-16" });
+  const left = (date: string, amount: string, accountId: string) => ({
+    date,
+    zohoAccountId: accountId,
+    amount,
+    direction: "in" as const,
+    zohoStatus: "uncategorized",
+    transactionType: null,
+    category: null,
+    payee: null,
+    label: "Acme Labs Pvt Ltd",
+  });
+  const balances = [
+    { accountId: "b1", name: "FinAI Sample Bank", balance: 0 },
+    { accountId: "b2", name: "FinAI Second Bank", balance: 0 },
+    { accountId: "c1", name: "HDFC Diners Card", balance: 0 },
+  ];
+
+  it("lists each payment to match with its date, amount and account", () => {
+    const text = formatBankPnLReport({
+      period,
+      pnl: computeBankPnL([left("2026-11-03", "75000", "b2"), left("2026-11-01", "75000", "b1")]),
+      balances,
+      syncedAt: null,
+      latestTransaction: null,
+    });
+    expect(text).toContain("- 1 Nov 2026: Acme Labs Pvt Ltd, ₹75,000 in, in FinAI Sample Bank");
+    expect(text).toContain("- 3 Nov 2026: Acme Labs Pvt Ltd, ₹75,000 in, in FinAI Second Bank");
+    expect(text).not.toContain("only. The business's other accounts");
+  });
+
+  it("says when it covers one account, and shows only that account", () => {
+    const text = formatBankPnLReport({
+      period,
+      pnl: computeBankPnL([left("2026-11-03", "75000", "b2")]),
+      balances,
+      syncedAt: null,
+      latestTransaction: null,
+      account: { id: "b2", name: "FinAI Second Bank" },
+    });
+    expect(text).toContain(
+      "Account: FinAI Second Bank only. The business's other accounts aren't included.",
+    );
+    expect(text).toContain("- 3 Nov 2026: Acme Labs Pvt Ltd, ₹75,000 in\n");
+    expect(text).not.toContain("FinAI Sample Bank");
+    expect(text).not.toContain("HDFC Diners Card");
+  });
+
+  it("finds an account by id, by name, or by part of its name when only one matches", () => {
+    expect(findBalanceAccount(balances, "c1")?.name).toBe("HDFC Diners Card");
+    expect(findBalanceAccount(balances, "finai second bank")?.accountId).toBe("b2");
+    expect(findBalanceAccount(balances, "Diners")?.accountId).toBe("c1");
+    expect(findBalanceAccount(balances, "FinAI")).toBeNull();
+    expect(findBalanceAccount(balances, "Axis")).toBeNull();
   });
 });

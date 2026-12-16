@@ -17,8 +17,16 @@ describe("buildAgentToolsWhatsApp", () => {
     });
     const stranger = buildAgentToolsWhatsApp("advertout", { canInvoice: false });
 
-    expect(team).toHaveProperty("importBankStatement");
-    expect(stranger).not.toHaveProperty("importBankStatement");
+    for (const name of [
+      "importBankStatement",
+      "addBankAccount",
+      "suggestBankCategories",
+      "changeBankCategories",
+      "recordBankCategories",
+    ]) {
+      expect(team).toHaveProperty(name);
+      expect(stranger).not.toHaveProperty(name);
+    }
   });
 
   it("leaves out the ledger P&L tools, which don't read the business's books", () => {

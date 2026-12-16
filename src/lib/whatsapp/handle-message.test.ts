@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendTextMessage = vi.hoisted(() => vi.fn());
 const downloadMedia = vi.hoisted(() => vi.fn());
+const showTyping = vi.hoisted(() => vi.fn());
 const runWhatsAppAgent = vi.hoisted(() => vi.fn());
 const resolveInvoiceApprovalById = vi.hoisted(() => vi.fn());
 const resolvePendingInvoiceByText = vi.hoisted(() => vi.fn());
@@ -9,13 +12,19 @@ const stored = vi.hoisted(() => [] as unknown[]);
 const history = vi.hoisted(() => ({ rows: [] as unknown[] }));
 const readStatementFile = vi.hoisted(() => vi.fn());
 const saveStatementUpload = vi.hoisted(() => vi.fn());
+const saveLockedStatement = vi.hoisted(() => vi.fn());
+const findLockedStatement = vi.hoisted(() => vi.fn());
+const dropLockedStatement = vi.hoisted(() => vi.fn());
 
-vi.mock("./client", () => ({ sendTextMessage, downloadMedia }));
+vi.mock("./client", () => ({ sendTextMessage, downloadMedia, showTyping }));
 vi.mock("./transcribe", () => ({ transcribeAudio: vi.fn() }));
 vi.mock("@/lib/bank/statement-upload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/bank/statement-upload")>()),
   readStatementFile,
   saveStatementUpload,
+  saveLockedStatement,
+  findLockedStatement,
+  dropLockedStatement,
 }));
 vi.mock("./agent", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./agent")>()),
@@ -41,6 +50,7 @@ vi.mock("@/lib/db/client", () => {
   };
 });
 
+import { isEncryptedPdf } from "@/lib/bank/statement-pdf";
 import { handleWhatsAppMessage } from "./handle-message";
 
 const PARTNER = "919800000001";
@@ -58,8 +68,36 @@ beforeEach(() => {
   history.rows = [];
   vi.stubEnv("WHATSAPP_INVOICE_SENDERS", PARTNER);
   sendTextMessage.mockResolvedValue({});
+  showTyping.mockResolvedValue({});
   runWhatsAppAgent.mockResolvedValue("Drafted INV-000008.");
   resolvePendingInvoiceByText.mockResolvedValue(null);
+  findLockedStatement.mockResolvedValue(null);
+});
+
+/** A one-page PDF locked with a password, as banks email statements. */
+async function lockedPdf(password = "ABCD1234"): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  doc.addPage().drawText("HDFC BANK statement");
+  doc.encrypt({ userPassword: password, ownerPassword: "bank-owner" });
+  return Buffer.from(await doc.save());
+}
+
+const statementRead = {
+  ok: true,
+  statement: {
+    lines: [{ date: "2026-12-01", amount: 120000, direction: "in", description: "NEFT" }],
+    from: "2026-12-01",
+    to: "2026-12-01",
+    accountLast4: "5678",
+    balanceCheck: "ok",
+  },
+};
+
+const pdfMessage = (caption?: string) => ({
+  id: "wamid.9",
+  from: PARTNER,
+  type: "document",
+  document: { id: "media9", mime_type: "application/pdf", filename: "Statement.pdf", caption },
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -88,6 +126,51 @@ describe("handleWhatsAppMessage", () => {
       expect.objectContaining({ role: "user", content: "Invoice Acme ₹50,000 for website work" }),
       expect.objectContaining({ role: "assistant", content: "Drafted INV-000008." }),
     ]);
+  });
+
+  it("shows typing while it works, only for messages it answers, and never lets that block the reply", async () => {
+    await handleWhatsAppMessage(text(PARTNER, "What's my P&L?"));
+    expect(showTyping).toHaveBeenCalledWith("wamid.1");
+    expect(showTyping.mock.invocationCallOrder[0]).toBeLessThan(
+      runWhatsAppAgent.mock.invocationCallOrder[0],
+    );
+
+    showTyping.mockClear();
+    sendTextMessage.mockClear();
+    await handleWhatsAppMessage({ id: "wamid.2", from: PARTNER, type: "reaction" });
+    await handleWhatsAppMessage(text(PARTNER, "   "));
+    expect(showTyping).not.toHaveBeenCalled();
+
+    // WhatsApp refusing the indicator, even outright, still gets the answer out.
+    showTyping.mockRejectedValueOnce(new Error("WhatsApp API error"));
+    await handleWhatsAppMessage(text(PARTNER, "hi"));
+    showTyping.mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    await handleWhatsAppMessage(text(PARTNER, "hi again"));
+    expect(sendTextMessage).toHaveBeenCalledTimes(2);
+    expect(sendTextMessage).toHaveBeenLastCalledWith({ to: PARTNER, text: "Drafted INV-000008." });
+  });
+
+  it("renews the typing indicator during long work, and stops when done", async () => {
+    vi.useFakeTimers();
+    try {
+      let finish = () => {};
+      runWhatsAppAgent.mockReturnValueOnce(
+        new Promise<string>((resolve) => {
+          finish = () => resolve("Done.");
+        }),
+      );
+      const handling = handleWhatsAppMessage(text(PARTNER, "Import my statement"));
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(showTyping).toHaveBeenCalledTimes(3);
+      finish();
+      await handling;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(showTyping).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gives other numbers the assistant without invoicing", async () => {
@@ -225,7 +308,7 @@ describe("handleWhatsAppMessage", () => {
     downloadMedia.mockResolvedValue(Buffer.from("%PDF"));
     readStatementFile.mockResolvedValue({
       ok: false,
-      reason: "That PDF is locked with a password.",
+      reason: "That PDF doesn't look like a bank statement or a bill.",
     });
     await handleWhatsAppMessage({
       id: "wamid.7",
@@ -235,7 +318,7 @@ describe("handleWhatsAppMessage", () => {
     });
     expect(sendTextMessage.mock.calls.map((c) => c[0].text)).toEqual([
       "Reading the PDF. This can take up to a minute.",
-      "That PDF is locked with a password.",
+      "That PDF doesn't look like a bank statement or a bill.",
     ]);
     expect(saveStatementUpload).not.toHaveBeenCalled();
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
@@ -243,7 +326,7 @@ describe("handleWhatsAppMessage", () => {
 
   it("passes a bill PDF to Claude to record as an expense", async () => {
     downloadMedia.mockResolvedValue(Buffer.from("%PDF-bill"));
-    readStatementFile.mockResolvedValue({ ok: "bill" });
+    readStatementFile.mockResolvedValue({ ok: "bill", pdf: Buffer.from("%PDF-bill-read") });
     await handleWhatsAppMessage({
       id: "wamid.8",
       from: PARTNER,
@@ -251,10 +334,115 @@ describe("handleWhatsAppMessage", () => {
       document: { id: "media6", mime_type: "application/pdf", filename: "INV-221.pdf" },
     });
     const call = runWhatsAppAgent.mock.calls[0][0];
-    expect(call.pdf).toEqual({ base64: Buffer.from("%PDF-bill").toString("base64") });
+    expect(call.pdf).toEqual({ base64: Buffer.from("%PDF-bill-read").toString("base64") });
     expect(call.text).toMatch(/bill\/receipt as a PDF/);
     expect(saveStatementUpload).not.toHaveBeenCalled();
     expect(stored[0]).toMatchObject({ content: "[Sent a bill PDF]" });
+  });
+
+  it("asks for the password of a locked PDF, keeping the file, without calling Claude", async () => {
+    const pdf = await lockedPdf();
+    downloadMedia.mockResolvedValue(pdf);
+    await handleWhatsAppMessage(pdfMessage());
+
+    expect(saveLockedStatement).toHaveBeenCalledWith({
+      orgId: "advertout",
+      sender: PARTNER,
+      fileName: "Statement.pdf",
+      file: pdf,
+      caption: "",
+    });
+    expect(sendTextMessage.mock.calls.map((c) => c[0].text)).toEqual([
+      expect.stringMatching(/locked with a password\. Reply with just the password/),
+    ]);
+    expect(readStatementFile).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+    expect(stored).toEqual([]);
+  });
+
+  it("opens a PDF with the password written in its message, which goes no further", async () => {
+    const pdf = await lockedPdf();
+    downloadMedia.mockResolvedValue(pdf);
+    readStatementFile.mockResolvedValue(statementRead);
+    saveStatementUpload.mockResolvedValue({ id: "upl_2" });
+    await handleWhatsAppMessage(pdfMessage("HDFC current account, password: ABCD1234"));
+
+    expect(saveLockedStatement).not.toHaveBeenCalled();
+    const [kind, file] = readStatementFile.mock.calls[0];
+    expect(kind).toBe("pdf");
+    expect(isEncryptedPdf(file)).toBe(false);
+    expect(saveStatementUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ sha256: createHash("sha256").update(pdf).digest("hex") }),
+    );
+    const call = runWhatsAppAgent.mock.calls[0][0];
+    expect(call.text).toMatch(/My note: HDFC current account$/);
+    expect(JSON.stringify([stored, runWhatsAppAgent.mock.calls])).not.toContain("ABCD1234");
+  });
+
+  it("opens a waiting PDF with the password sent next, and never keeps or shares it", async () => {
+    findLockedStatement.mockResolvedValue({
+      id: "lock1",
+      fileName: "Statement.pdf",
+      file: await lockedPdf(),
+      fileSha256: "f".repeat(64),
+      caption: "HDFC current account",
+    });
+    readStatementFile.mockResolvedValue(statementRead);
+    saveStatementUpload.mockResolvedValue({ id: "upl_3" });
+    await handleWhatsAppMessage(text(PARTNER, "ABCD1234"));
+
+    expect(dropLockedStatement).toHaveBeenCalledWith("lock1");
+    expect(sendTextMessage.mock.calls[0][0].text).toMatch(/^That opened it/);
+    expect(isEncryptedPdf(readStatementFile.mock.calls[0][1])).toBe(false);
+    expect(saveStatementUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ sha256: "f".repeat(64), fileName: "Statement.pdf" }),
+    );
+    const call = runWhatsAppAgent.mock.calls[0][0];
+    expect(call.text).toMatch(/Upload id: upl_3[\s\S]*My note: HDFC current account/);
+    expect(stored[0]).toMatchObject({
+      content:
+        "[Sent the password for Statement.pdf] [Sent a bank statement: Statement.pdf] HDFC current account",
+    });
+    expect(JSON.stringify([stored, runWhatsAppAgent.mock.calls])).not.toContain("ABCD1234");
+  });
+
+  it("says when the password is wrong, keeps the file waiting, and stores nothing", async () => {
+    findLockedStatement.mockResolvedValue({
+      id: "lock1",
+      fileName: "Statement.pdf",
+      file: await lockedPdf(),
+      fileSha256: "f".repeat(64),
+      caption: null,
+    });
+    await handleWhatsAppMessage(text(PARTNER, "abcd1234"));
+
+    expect(sendTextMessage.mock.calls.map((c) => c[0].text)).toEqual([
+      expect.stringMatching(/didn't open the PDF/),
+    ]);
+    expect(dropLockedStatement).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+    expect(stored).toEqual([]);
+  });
+
+  it("drops a waiting PDF on CANCEL", async () => {
+    findLockedStatement.mockResolvedValue({
+      id: "lock1",
+      fileName: "Statement.pdf",
+      file: await lockedPdf(),
+      fileSha256: "f".repeat(64),
+      caption: null,
+    });
+    await handleWhatsAppMessage(text(PARTNER, "cancel"));
+    expect(dropLockedStatement).toHaveBeenCalledWith("lock1");
+    expect(sendTextMessage.mock.calls[0][0].text).toBe("OK, I've dropped Statement.pdf.");
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+  });
+
+  it("only treats a one-word message from the team as a password", async () => {
+    await handleWhatsAppMessage(text(PARTNER, "What came in this week?"));
+    await handleWhatsAppMessage(text(STRANGER, "ABCD1234"));
+    expect(findLockedStatement).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).toHaveBeenCalledTimes(2);
   });
 
   it("says plainly when voice notes aren't set up", async () => {

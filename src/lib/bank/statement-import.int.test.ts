@@ -138,9 +138,23 @@ describe.skipIf(!process.env.DATABASE_URL)("statement import", () => {
     );
   });
 
-  it("imports into the only account, and the P&L includes the lines at once", async () => {
+  it("asks which account even when there's only one, until the user names it", async () => {
     const upload = await save();
-    const outcome = await importStatementUpload({ orgId: ORG, conn, upload, now: NOW });
+    expect(await importStatementUpload({ orgId: ORG, conn, upload, now: NOW })).toMatchObject({
+      kind: "choose_account",
+    });
+    expect(zohoFetch).not.toHaveBeenCalled();
+  });
+
+  it("imports into the account the user named, and the P&L includes the lines at once", async () => {
+    const upload = await save();
+    const outcome = await importStatementUpload({
+      orgId: ORG,
+      conn,
+      upload,
+      accountId: "acc1",
+      now: NOW,
+    });
 
     expect(outcome).toMatchObject({ kind: "imported", imported: 3, skipped: 0, syncFailed: false });
     expect(zoho.acc1).toHaveLength(3);
@@ -166,13 +180,13 @@ describe.skipIf(!process.env.DATABASE_URL)("statement import", () => {
 
   it("never imports the same file twice", async () => {
     const first = await save();
-    await importStatementUpload({ orgId: ORG, conn, upload: first, now: NOW });
+    await importStatementUpload({ orgId: ORG, conn, upload: first, accountId: "acc1", now: NOW });
     zohoFetch.mockClear();
 
     const again = await save();
     expect(again.id).toBe(first.id);
     expect(
-      await importStatementUpload({ orgId: ORG, conn, upload: again, now: NOW }),
+      await importStatementUpload({ orgId: ORG, conn, upload: again, accountId: "acc1", now: NOW }),
     ).toMatchObject({
       kind: "already_imported",
     });
@@ -190,7 +204,13 @@ describe.skipIf(!process.env.DATABASE_URL)("statement import", () => {
       offset_account_name: "Salaries",
     });
     const upload = await save();
-    const outcome = await importStatementUpload({ orgId: ORG, conn, upload, now: NOW });
+    const outcome = await importStatementUpload({
+      orgId: ORG,
+      conn,
+      upload,
+      accountId: "acc1",
+      now: NOW,
+    });
 
     expect(outcome).toMatchObject({ kind: "imported", imported: 2, skipped: 1 });
     const pnl = await getBankPnL(ORG, { from: "2026-12-01", to: "2026-12-05" });
@@ -234,16 +254,18 @@ describe.skipIf(!process.env.DATABASE_URL)("statement import", () => {
     zohoFetch.mockRejectedValueOnce(new Error("Zoho is down"));
     const upload = await save();
 
-    await expect(importStatementUpload({ orgId: ORG, conn, upload, now: NOW })).rejects.toThrow(
-      "Zoho is down",
-    );
+    await expect(
+      importStatementUpload({ orgId: ORG, conn, upload, accountId: "acc1", now: NOW }),
+    ).rejects.toThrow("Zoho is down");
     const [row] = await db
       .select()
       .from(bankStatementUploads)
       .where(eq(bankStatementUploads.id, upload.id));
     expect(row.status).toBe("ready");
 
-    expect(await importStatementUpload({ orgId: ORG, conn, upload: row, now: NOW })).toMatchObject({
+    expect(
+      await importStatementUpload({ orgId: ORG, conn, upload: row, accountId: "acc1", now: NOW }),
+    ).toMatchObject({
       kind: "imported",
       imported: 3,
     });

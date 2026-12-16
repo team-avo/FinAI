@@ -1,6 +1,6 @@
+import { forecastCash } from "@/lib/accounting/reports/cash-forecast";
 import { getOutstandingReceivables } from "@/lib/accounting/reports/outstanding";
 import { computeSupplierTrust } from "@/lib/accounting/reports/supplier-trust";
-import { forecastCash } from "@/lib/accounting/reports/cash-forecast";
 import { formatINR } from "@/lib/utils";
 
 /**
@@ -59,7 +59,10 @@ function itcCutoff(now: Date): Date {
   return new Date(y, 10, 30); // 30 Nov (month index 10)
 }
 
-export async function computeMoneyCheck(orgId: string, now: Date = new Date()): Promise<MoneyCheck> {
+export async function computeMoneyCheck(
+  orgId: string,
+  now: Date = new Date(),
+): Promise<MoneyCheck> {
   const [recv, trust, forecast] = await Promise.all([
     getOutstandingReceivables(orgId),
     computeSupplierTrust(orgId),
@@ -72,7 +75,10 @@ export async function computeMoneyCheck(orgId: string, now: Date = new Date()): 
   items.push({
     icon: "💰",
     kind: "cash",
-    title: recv.totalOutstanding > 0 ? `${formatINR(recv.totalOutstanding)} is owed to you` : "No money outstanding",
+    title:
+      recv.totalOutstanding > 0
+        ? `${formatINR(recv.totalOutstanding)} is owed to you`
+        : "No money outstanding",
     detail:
       recv.totalOutstanding > 0
         ? `Across ${recv.items.length} open invoice${recv.items.length === 1 ? "" : "s"} — your incoming cash this cycle.`
@@ -88,7 +94,8 @@ export async function computeMoneyCheck(orgId: string, now: Date = new Date()): 
       icon: "📉",
       kind: "forecast",
       title: "See the day you'll run short",
-      detail: "Connect your bank over Account Aggregator and the agent predicts a cash dip before it happens. (Sandbox for now — tap to try it.)",
+      detail:
+        "Connect your bank over Account Aggregator and the agent predicts a cash dip before it happens. (Sandbox for now — tap to try it.)",
       tone: "muted",
       live: false,
       action: { label: "Connect bank", connect: true },
@@ -101,7 +108,12 @@ export async function computeMoneyCheck(orgId: string, now: Date = new Date()): 
       detail: `Spending about ${formatINR(forecast.dailyBurn ?? 0)}/day with no payments banked yet — projected to bottom out near ${formatINR(forecast.lowBalance ?? 0)} by ${forecast.lowDateLabel}. Chase the overdue invoices or draw credit to cover it.`,
       tone: "critical",
       live: true,
-      list: [{ label: forecast.displayName ?? "Bank", value: `now ${formatINR(forecast.startBalance ?? 0)}` }],
+      list: [
+        {
+          label: forecast.displayName ?? "Bank",
+          value: `now ${formatINR(forecast.startBalance ?? 0)}`,
+        },
+      ],
     });
   } else {
     items.push({
@@ -111,7 +123,12 @@ export async function computeMoneyCheck(orgId: string, now: Date = new Date()): 
       detail: `Projected over the next ${forecast.horizonDays} days at about ${formatINR(forecast.dailyBurn ?? 0)}/day. You stay above water.`,
       tone: "positive",
       live: true,
-      list: [{ label: forecast.displayName ?? "Bank", value: `now ${formatINR(forecast.startBalance ?? 0)}` }],
+      list: [
+        {
+          label: forecast.displayName ?? "Bank",
+          value: `now ${formatINR(forecast.startBalance ?? 0)}`,
+        },
+      ],
     });
   }
 
@@ -134,7 +151,10 @@ export async function computeMoneyCheck(orgId: string, now: Date = new Date()): 
       detail: "These customers are past due. A nudge usually gets you paid faster.",
       tone: "warn",
       live: true,
-      list: late.map((i) => ({ label: i.contactName, value: `${formatINR(i.amountDue)} · ${i.daysOverdue}d late` })),
+      list: late.map((i) => ({
+        label: i.contactName,
+        value: `${formatINR(i.amountDue)} · ${i.daysOverdue}d late`,
+      })),
       action: { label: "Copy reminders", copy: reminders },
     });
   }
@@ -188,7 +208,8 @@ export async function computeMoneyCheck(orgId: string, now: Date = new Date()): 
     icon: "⚠️",
     kind: "payables",
     title: "Pay vendors before the 45-day deadline",
-    detail: "Miss the 45-day window on a micro/small vendor and you lose the tax deduction. Unlocks when we track your payments.",
+    detail:
+      "Miss the 45-day window on a micro/small vendor and you lose the tax deduction. Unlocks when we track your payments.",
     tone: "muted",
     live: false,
     action: { label: "Enable payments", soon: true },
@@ -199,13 +220,16 @@ export async function computeMoneyCheck(orgId: string, now: Date = new Date()): 
     icon: "💸",
     kind: "credit",
     title: "Pre-approved working capital",
-    detail: "Draw cash in a tap when you're about to dip — underwritten on your books, via a lending partner.",
+    detail:
+      "Draw cash in a tap when you're about to dip — underwritten on your books, via a lending partner.",
     tone: "muted",
     live: false,
     action: { label: "Join waitlist", soon: true },
   });
 
-  const liveCount = items.filter((i) => i.live && (i.tone === "warn" || i.tone === "critical")).length;
+  const liveCount = items.filter(
+    (i) => i.live && (i.tone === "warn" || i.tone === "critical"),
+  ).length;
   const headline =
     liveCount > 0
       ? `${liveCount} thing${liveCount === 1 ? "" : "s"} need your attention this week.`

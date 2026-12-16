@@ -1,11 +1,12 @@
 import type { BankBalance, NewBankTransaction, ZohoConnection } from "@/lib/db/schema";
-import { zohoFetchAll } from "./client";
+import { zohoFetch, zohoFetchAll } from "./client";
 import type { ZohoBankAccount } from "./types";
 
 /**
- * Reading bank statements out of Zoho Books. The bank feed (or a statement the
- * client uploads) lands in Zoho's Banking module; these calls copy it out so
- * FinAI can work out the P&L. Read-only: nothing here changes Zoho.
+ * Zoho Books' Banking module. The bank feed (or a statement the client
+ * uploads) lands there; the list calls copy it out so FinAI can work out the
+ * P&L. The write calls at the end add a bank account and file statement lines
+ * under a category, each only after the user has said so on WhatsApp.
  */
 
 /** One line of GET /banktransactions. Only the fields FinAI reads. */
@@ -80,7 +81,11 @@ export async function listZohoBankTransactions(
     list({ filter_by: "Status.All" }),
     list({ status: "uncategorized" }),
   ]);
-  return [...new Map([...filed, ...uncategorized].map((t) => [t.transaction_id, t])).values()];
+  // Zoho can return lines outside the dates asked for (seen with the
+  // "Status.All" view), so keep only the range asked for.
+  return [
+    ...new Map([...filed, ...uncategorized].map((t) => [t.transaction_id, t])).values(),
+  ].filter((t) => t.date >= range.from && t.date <= range.to);
 }
 
 // Used only when Zoho leaves out debit_or_credit.
@@ -147,4 +152,113 @@ export function toBankBalance(a: ZohoBankAccount): BankBalance {
       days !== undefined && days !== "" && Number.isFinite(Number(days)) ? Number(days) : null,
     consentExpired: expired === true || expired === "true",
   };
+}
+
+/** One account in the chart of accounts. Only the fields FinAI reads. */
+export interface ZohoChartAccount {
+  account_id: string;
+  account_name: string;
+  /** expense, cost_of_goods_sold, other_expense, income, other_income, equity, bank, … */
+  account_type: string;
+  is_active?: boolean;
+}
+
+/** The org's active accounts: the categories a bank line can be filed under. */
+export async function listZohoChartOfAccounts(conn: ZohoConnection): Promise<ZohoChartAccount[]> {
+  return zohoFetchAll<ZohoChartAccount>(
+    conn,
+    "/chartofaccounts",
+    "chartofaccounts",
+    { query: { filter_by: "AccountType.Active" } },
+    5,
+    200,
+  );
+}
+
+/**
+ * Add a bank or credit card account in Zoho Books. Only the last four digits
+ * of the number are kept, the way statements print it, so a later statement
+ * for the same account is recognised.
+ */
+export async function createZohoBankAccount(
+  conn: ZohoConnection,
+  account: { name: string; type: "bank" | "credit_card"; last4?: string; bankName?: string },
+): Promise<ZohoBankAccount> {
+  const res = await zohoFetch<{ bankaccount: ZohoBankAccount }>(conn, "/bankaccounts", {
+    method: "POST",
+    body: {
+      account_name: account.name,
+      account_type: account.type,
+      ...(account.last4 ? { account_number: `XXXX${account.last4}` } : {}),
+      ...(account.bankName ? { bank_name: account.bankName } : {}),
+    },
+  });
+  return res.bankaccount;
+}
+
+/** What to file one uncategorised statement line as. */
+export type ZohoCategorisation =
+  | {
+      /** Money out, filed under an expense account. */
+      kind: "expense";
+      expenseAccountId: string;
+    }
+  | {
+      /**
+       * Any other kind Zoho files straight from Banking. Money comes from
+       * `fromAccountId` and goes to `toAccountId`: for money in, the bank
+       * account is the "to" side; for money out, the "from" side.
+       */
+      kind: "transfer";
+      transactionType:
+        | "transfer_fund"
+        | "card_payment"
+        | "owner_drawings"
+        | "owner_contribution"
+        | "other_income"
+        | "interest_income";
+      fromAccountId: string;
+      toAccountId: string;
+    };
+
+/** File one uncategorised statement line in a bank account under a category. */
+export async function categoriseZohoBankLine(
+  conn: ZohoConnection,
+  line: {
+    transactionId: string;
+    bankAccountId: string;
+    date: string;
+    amount: number;
+    description?: string | null;
+    reference?: string | null;
+  },
+  as: ZohoCategorisation,
+): Promise<void> {
+  const common = {
+    date: line.date,
+    amount: line.amount,
+    ...(line.description ? { description: line.description.slice(0, 500) } : {}),
+    ...(line.reference ? { reference_number: line.reference.slice(0, 100) } : {}),
+  };
+  const id = encodeURIComponent(line.transactionId);
+  if (as.kind === "expense") {
+    await zohoFetch(conn, `/banktransactions/uncategorized/${id}/categorize/expenses`, {
+      method: "POST",
+      body: {
+        account_id: as.expenseAccountId,
+        paid_through_account_id: line.bankAccountId,
+        ...common,
+      },
+    });
+    return;
+  }
+  await zohoFetch(conn, `/banktransactions/uncategorized/${id}/categorize`, {
+    method: "POST",
+    body: {
+      transaction_type: as.transactionType,
+      from_account_id: as.fromAccountId,
+      to_account_id: as.toAccountId,
+      ...common,
+    },
+  });
 }

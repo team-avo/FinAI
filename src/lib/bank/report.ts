@@ -9,6 +9,7 @@ import type { BankPnL, PnLLine } from "./pnl";
  */
 
 const MAX_LINES = 8;
+const MAX_TO_MATCH = 10;
 
 /** ₹1,20,000 for whole rupees, ₹1,20,000.50 otherwise. */
 export function rupees(n: number): string {
@@ -57,12 +58,18 @@ export function formatBankPnLReport(args: {
   latestTransaction: string | null;
   /** Set when Zoho couldn't be reached and older data was used. */
   staleReason?: string;
+  /** Set when the P&L covers one account only. */
+  account?: { id: string; name: string };
 }): string {
-  const { period, pnl, previous } = args;
+  const { period, pnl, previous, account } = args;
   const out: string[] = [
     "Profit and loss from bank transactions (cash basis: money that actually came into and went out of the bank).",
     `Period: ${period.label}`,
   ];
+  if (account) {
+    out.push(`Account: ${account.name} only. The business's other accounts aren't included.`);
+  }
+  const accountName = new Map(args.balances.map((b) => [b.accountId, b.name]));
 
   if (pnl.count === 0 && pnl.notCounted.count === 0) {
     out.push("No bank transactions in this period.");
@@ -86,6 +93,19 @@ export function formatBankPnLReport(args: {
       `Unsorted: ${pnl.unsorted.count} transaction${pnl.unsorted.count === 1 ? " isn't" : "s aren't"} categorised in Zoho yet (${rupees(pnl.unsorted.moneyIn)} in, ${rupees(pnl.unsorted.moneyOut)} out). They're in the totals; money out lists them as "Unsorted" until they're categorised in Zoho Books.`,
     );
   }
+  if (pnl.toMatch.count) {
+    out.push(
+      "",
+      `To see to in Zoho: ${pnl.toMatch.count} client payment${pnl.toMatch.count === 1 ? "" : "s"}, supplier bill${pnl.toMatch.count === 1 ? "" : "s"} paid or refund${pnl.toMatch.count === 1 ? "" : "s"} (${rupees(pnl.toMatch.moneyIn)} in, ${rupees(pnl.toMatch.moneyOut)} out). They're in the totals and listed by name; match them with their invoices and bills in Zoho Books (Banking), and record refunds there with their GST.`,
+      ...pnl.toMatch.lines.slice(0, MAX_TO_MATCH).map((l) => {
+        const where = account ? "" : accountName.get(l.accountId ?? "");
+        return `- ${l.date ? formatDay(l.date) : "no date"}: ${l.name}, ${rupees(l.amount)} ${l.direction}${where ? `, in ${where}` : ""}`;
+      }),
+      ...(pnl.toMatch.lines.length > MAX_TO_MATCH
+        ? [`- and ${pnl.toMatch.lines.length - MAX_TO_MATCH} more`]
+        : []),
+    );
+  }
   if (pnl.notCounted.count) {
     out.push(
       "",
@@ -93,8 +113,11 @@ export function formatBankPnLReport(args: {
     );
   }
 
-  if (args.balances.length) {
-    out.push("", "Accounts:", ...args.balances.map(accountLine));
+  const balances = account
+    ? args.balances.filter((b) => b.accountId === account.id)
+    : args.balances;
+  if (balances.length) {
+    out.push("", account ? "Account:" : "Accounts:", ...balances.map(accountLine));
   }
 
   const freshness = [
@@ -140,6 +163,18 @@ export function accountLine(b: BankBalance): string {
     );
   }
   return `- ${b.name}: ${parts.join("; ")}`;
+}
+
+/** The account the user means: by id, by exact name, or the only one whose name contains it. */
+export function findBalanceAccount(balances: BankBalance[], wanted: string): BankBalance | null {
+  const w = wanted.trim().toLowerCase();
+  if (!w) return null;
+  const byId = balances.find((b) => b.accountId === wanted.trim());
+  if (byId) return byId;
+  const exact = balances.find((b) => b.name.trim().toLowerCase() === w);
+  if (exact) return exact;
+  const partial = balances.filter((b) => b.name.toLowerCase().includes(w));
+  return partial.length === 1 ? partial[0] : null;
 }
 
 /** What to say when the org has no bank or card account in Zoho yet. */

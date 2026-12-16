@@ -22,7 +22,11 @@ export async function transcribeAudio(buffer: Buffer, mimeType: string): Promise
 
   const cleanType = mimeType.split(";")[0]?.trim() || "audio/ogg";
   const form = new FormData();
-  form.append("file", new Blob([new Uint8Array(buffer)], { type: cleanType }), `audio.${extFor(mimeType)}`);
+  form.append(
+    "file",
+    new Blob([new Uint8Array(buffer)], { type: cleanType }),
+    `audio.${extFor(mimeType)}`,
+  );
   form.append("model", "whisper-large-v3");
   form.append("response_format", "text");
 
