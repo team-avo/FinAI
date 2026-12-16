@@ -24,6 +24,7 @@ const wa = vi.hoisted(() => ({
   sendDocument: vi.fn(),
   uploadMedia: vi.fn(),
   downloadMedia: vi.fn(),
+  showTyping: vi.fn(),
 }));
 const zoho = vi.hoisted(() => ({
   findConnectionForUserOrg: vi.fn(),

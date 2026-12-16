@@ -174,7 +174,31 @@ describe("handleWhatsAppMessage", () => {
     sendTextMessage.mockClear();
     await handleWhatsAppMessage({ id: "wamid.2", from: PARTNER, type: "reaction" });
     await handleWhatsAppMessage(text(PARTNER, "   "));
+    await handleWhatsAppMessage({
+      id: "wamid.2b",
+      from: PARTNER,
+      type: "button",
+      button: { payload: "something_else", text: "Hi" },
+    });
     expect(showTyping).not.toHaveBeenCalled();
+
+    // YES / NO on a forwarded invoice, a button or a template quick reply, is answered.
+    resolveBillApprovalById.mockResolvedValue("❌ Discarded.");
+    await handleWhatsAppMessage({
+      id: "wamid.2c",
+      from: PARTNER,
+      type: "interactive",
+      interactive: { button_reply: { id: "bill_reject:bill1" } },
+    });
+    await handleWhatsAppMessage({
+      id: "wamid.2d",
+      from: PARTNER,
+      type: "button",
+      button: { payload: "bill_approve:bill1", text: "YES" },
+    });
+    expect(showTyping.mock.calls).toEqual([["wamid.2c"], ["wamid.2d"]]);
+    showTyping.mockClear();
+    sendTextMessage.mockClear();
 
     // WhatsApp refusing the indicator, even outright, still gets the answer out.
     showTyping.mockRejectedValueOnce(new Error("WhatsApp API error"));

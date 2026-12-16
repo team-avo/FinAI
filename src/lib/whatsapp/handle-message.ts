@@ -215,6 +215,7 @@ function willAnswer(message: WhatsAppInbound): boolean {
       return id.startsWith("inv_") || parseBillButton(id) !== null;
     }
     case "button":
+      // A YES / NO quick reply on the forwarded-invoice template.
       return parseBillButton(message.button?.payload ?? "") !== null;
     default:
       return false;
