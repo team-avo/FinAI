@@ -40,6 +40,8 @@ export const approvalTypeEnum = pgEnum("approval_type", [
   "invoice_send",
   "expense_record",
   "large_categorize",
+  // A journal entry FinAI drafted on WhatsApp, held until the sender replies YES.
+  "journal_entry",
   // A vendor invoice forwarded by email; approving records it in Zoho as a bill.
   "bill_record",
 ]);

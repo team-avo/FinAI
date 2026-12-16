@@ -12,6 +12,7 @@ const resolveBillApprovalById = vi.hoisted(() => vi.fn());
 const resolveSender = vi.hoisted(() => vi.fn());
 const redeemJoinCode = vi.hoisted(() => vi.fn());
 const hasWrittenInLastDay = vi.hoisted(() => vi.fn());
+const resolvePendingJournalByText = vi.hoisted(() => vi.fn());
 const stored = vi.hoisted(() => [] as unknown[]);
 const history = vi.hoisted(() => ({ rows: [] as unknown[] }));
 
@@ -33,6 +34,7 @@ vi.mock("@/lib/bills/decide", () => ({
   resolveBillApprovalById,
 }));
 vi.mock("./sender-links", () => ({ resolveSender, redeemJoinCode, hasWrittenInLastDay }));
+vi.mock("@/lib/journals/drafts", () => ({ resolvePendingJournalByText }));
 vi.mock("@/lib/db/client", () => {
   const conversations = {
     from: () => conversations,
@@ -82,6 +84,7 @@ beforeEach(() => {
   runWhatsAppAgent.mockResolvedValue("Drafted INV-000008.");
   findPendingInvoiceForSender.mockResolvedValue(null);
   findPendingBillForSender.mockResolvedValue(null);
+  resolvePendingJournalByText.mockResolvedValue(null);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -229,6 +232,40 @@ describe("handleWhatsAppMessage", () => {
       text: "You're not set up to approve invoices on this number.",
     });
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
+  });
+
+  it("posts a pending journal entry on YES without the AI, and keeps it in the chat", async () => {
+    resolvePendingJournalByText.mockResolvedValue("✅ Posted the journal to Zoho Books.");
+    await handleWhatsAppMessage(text(PARTNER, "YES"));
+
+    expect(resolvePendingJournalByText).toHaveBeenCalledWith({
+      orgId: "org_acme",
+      from: PARTNER,
+      action: "approve",
+    });
+    expect(findPendingInvoiceForSender).not.toHaveBeenCalled();
+    expect(findPendingBillForSender).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+    expect(sendTextMessage).toHaveBeenCalledWith({
+      to: PARTNER,
+      text: "✅ Posted the journal to Zoho Books.",
+    });
+    expect(stored).toEqual([
+      [
+        { conversationId: "conv1", role: "user", content: "YES" },
+        {
+          conversationId: "conv1",
+          role: "assistant",
+          content: "✅ Posted the journal to Zoho Books.",
+        },
+      ],
+    ]);
+  });
+
+  it("never lets other numbers post a journal entry", async () => {
+    await handleWhatsAppMessage(text(STRANGER, "yes"));
+    await handleWhatsAppMessage(text(TEAMMATE, "yes"));
+    expect(resolvePendingJournalByText).not.toHaveBeenCalled();
   });
 
   it("answers YES to a pending invoice without the AI", async () => {
