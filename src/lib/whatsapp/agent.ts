@@ -68,19 +68,24 @@ export function toClaudeContent(
 }
 
 export async function runWhatsAppAgent(args: {
+  /** The org the sender's number is linked to; every tool works on its books. */
   orgId: string;
+  /** That org's name, for the assistant's introduction. */
+  orgName: string;
+  /** The FinAI member behind the number, when known: their Zoho connection is preferred. */
+  userId?: string | null;
   /** Earlier messages in this chat, oldest first. */
   history: WhatsAppTurn[];
   text: string;
   image?: WhatsAppImage;
   pdf?: WhatsAppPdf;
-  /** Allow-listed senders can add clients and draft invoices. */
+  /** Numbers linked with invoicing can add clients and draft invoices. */
   canInvoice: boolean;
   /** Where invoice PDFs and Approve/Reject buttons go. Leave out to send none. */
   whatsappTo?: string;
 }): Promise<string> {
   const reply = await runFinAIAgent({
-    system: buildSystemPrompt("AdvertOut", {
+    system: buildSystemPrompt(args.orgName, {
       zohoInvoicing: args.canInvoice,
       bankPnL: args.canInvoice,
       whatsapp: true,
@@ -92,6 +97,7 @@ export async function runWhatsAppAgent(args: {
     tools: fromAiSdkTools(
       buildAgentToolsWhatsApp(args.orgId, {
         whatsappTo: args.whatsappTo,
+        userId: args.userId ?? undefined,
         canInvoice: args.canInvoice,
       }),
     ),

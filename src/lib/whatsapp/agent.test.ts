@@ -33,7 +33,9 @@ describe("toClaudeHistory", () => {
 describe("runWhatsAppAgent", () => {
   it("runs Claude with WhatsApp formatting, the sender's tools and the photo", async () => {
     const reply = await runWhatsAppAgent({
-      orgId: "advertout",
+      orgId: "org_acme",
+      orgName: "Acme Traders",
+      userId: "user_1",
       history: [{ role: "user", content: "Add Acme Labs" }],
       text: "Record this bill",
       image: { mediaType: "image/png", base64: "aGk=" },
@@ -42,11 +44,14 @@ describe("runWhatsAppAgent", () => {
     });
 
     expect(reply).toBe("Done.");
-    expect(buildAgentToolsWhatsApp).toHaveBeenCalledWith("advertout", {
+    expect(buildAgentToolsWhatsApp).toHaveBeenCalledWith("org_acme", {
       whatsappTo: "919800000001",
+      userId: "user_1",
       canInvoice: true,
     });
     const { system, messages, tools } = runFinAIAgent.mock.calls[0][0];
+    expect(system).toContain("Acme Traders");
+    expect(system).not.toContain("AdvertOut");
     expect(system).toContain("Replying on WhatsApp");
     expect(system).toContain("createZohoClient");
     expect(tools).toEqual({ draftZohoInvoice: {} });
