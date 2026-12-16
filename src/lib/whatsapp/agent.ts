@@ -62,6 +62,7 @@ export async function runWhatsAppAgent(args: {
     system: buildSystemPrompt("AdvertOut", {
       zohoInvoicing: args.canInvoice,
       bankPnL: args.canInvoice,
+      journals: args.canInvoice,
       whatsapp: true,
     }),
     messages: [
