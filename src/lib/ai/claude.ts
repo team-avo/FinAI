@@ -48,7 +48,7 @@ export interface AgentReply {
 
 let client: Anthropic | undefined;
 /** Created on first use, so importing this file never needs the API key. */
-function anthropic(): Anthropic {
+export function anthropic(): Anthropic {
   client ??= new Anthropic();
   return client;
 }
@@ -74,27 +74,51 @@ export async function runFinAIAgent(args: {
   // The turn's thinking and tool calls are passed back unchanged within the loop.
   const messages = [...args.messages];
   const texts: string[] = [];
+  // The reply is what Claude writes after its last tool call. Text it writes
+  // alongside a tool call is a working note ("The account matches."), not
+  // part of the answer.
+  let reply: string[] = [];
 
   for (let step = 0; step < MAX_STEPS; step++) {
+    const started = Date.now();
     const response = await anthropic().beta.messages.create({
       model: FINAI_MODEL,
       max_tokens: 16000,
-      system: args.system,
+      // The tools and instructions are the same on every call (they change
+      // only with the date), so they're cached: later calls read them back
+      // instead of Claude reading them in full each time.
+      system: [{ type: "text", text: args.system, cache_control: { type: "ephemeral" } }],
       tools: apiTools,
       messages,
+      // And the conversation so far, so each step of the tool loop reads the
+      // previous steps back from the cache.
+      cache_control: { type: "ephemeral" },
       output_config: { effort: "medium" },
       // If a safety classifier declines, Anthropic re-runs the request on a
       // suitable fallback model instead of stopping.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
     });
+    // How long each call took and how much came from the cache. Token counts
+    // only, never content.
+    const usage = response.usage;
+    if (usage) {
+      console.info(
+        `[finai-agent] step ${step + 1}: ${Date.now() - started} ms, ${response.stop_reason}; ` +
+          `input ${usage.input_tokens} new + ${usage.cache_read_input_tokens ?? 0} cached ` +
+          `(${usage.cache_creation_input_tokens ?? 0} written to cache), output ${usage.output_tokens}`,
+      );
+    }
 
     if (response.stop_reason === "refusal") {
       return { text: "Sorry, I can't help with that request.", refused: true };
     }
 
     for (const block of response.content) {
-      if (block.type === "text" && block.text.trim()) texts.push(block.text.trim());
+      if (block.type === "text" && block.text.trim()) {
+        texts.push(block.text.trim());
+        reply.push(block.text.trim());
+      }
     }
 
     if (response.stop_reason === "pause_turn") {
@@ -102,6 +126,7 @@ export async function runFinAIAgent(args: {
       continue;
     }
     if (response.stop_reason !== "tool_use") break;
+    reply = [];
 
     messages.push({ role: "assistant", content: response.content });
 
@@ -147,5 +172,6 @@ export async function runFinAIAgent(args: {
     messages.push({ role: "user", content: results });
   }
 
-  return { text: texts.join("\n\n"), refused: false };
+  // Fall back to everything said if the last step said nothing.
+  return { text: (reply.length ? reply : texts).join("\n\n"), refused: false };
 }

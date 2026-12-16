@@ -2,8 +2,14 @@ import { tool } from "ai";
 import { z } from "zod";
 import { BANK_PERIODS, indiaDate, resolvePeriod } from "@/lib/bank/periods";
 import { getBankPnL, latestBankTransactionDate } from "@/lib/bank/pnl";
-import { formatBankPnLReport, NO_BANK_ACCOUNT_MESSAGE } from "@/lib/bank/report";
+import type { PnLChartInput } from "@/lib/bank/pnl-chart";
+import {
+  findBalanceAccount,
+  formatBankPnLReport,
+  NO_BANK_ACCOUNT_MESSAGE,
+} from "@/lib/bank/report";
 import { ensureBankData, getBankSyncState } from "@/lib/bank/sync";
+import type { BankBalance } from "@/lib/db/schema";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { findConnectionForUserOrg } from "@/lib/zoho/auth";
 
@@ -16,6 +22,20 @@ export const getBankPnLParams = z.object({
     ),
   from: z.string().optional().describe("For custom: first day, YYYY-MM-DD."),
   to: z.string().optional().describe("For custom: last day, YYYY-MM-DD. Same as from for one day."),
+  chart: z
+    .boolean()
+    .optional()
+    .describe(
+      "On WhatsApp, also send the user a picture of the P&L (totals and spending by category). Leave it on when " +
+        "showing them a P&L; false for a quick follow-up figure.",
+    ),
+  account: z
+    .string()
+    .optional()
+    .describe(
+      "A bank or card account's name or id, to cover only that account (for example the account a statement " +
+        "went into). Leave out for the whole business.",
+    ),
 });
 
 export interface BankPnLToolContext {
@@ -23,6 +43,8 @@ export interface BankPnLToolContext {
   userId?: string;
   /** Activity log actor, e.g. "ai_whatsapp". */
   actor: string;
+  /** On WhatsApp: sends the P&L into the chat as a picture. */
+  sendChart?: (chart: PnLChartInput) => Promise<void>;
 }
 
 /**
@@ -64,9 +86,18 @@ export function buildGetBankPnL(ctx: BankPnLToolContext) {
       }
       if (!state?.balances.length) return NO_BANK_ACCOUNT_MESSAGE;
 
+      let account: BankBalance | undefined;
+      if (input.account) {
+        account = findBalanceAccount(state.balances, input.account) ?? undefined;
+        if (!account) {
+          return `No account matches "${input.account}". The accounts are: ${state.balances.map((b) => b.name).join("; ")}.`;
+        }
+      }
+      const accountId = account?.accountId;
+
       const [pnl, previous, latest] = await Promise.all([
-        getBankPnL(ctx.orgId, period.range),
-        period.previous ? getBankPnL(ctx.orgId, period.previous.range) : undefined,
+        getBankPnL(ctx.orgId, period.range, accountId),
+        period.previous ? getBankPnL(ctx.orgId, period.previous.range, accountId) : undefined,
         latestBankTransactionDate(ctx.orgId),
       ]);
 
@@ -76,11 +107,26 @@ export function buildGetBankPnL(ctx: BankPnLToolContext) {
         action: "tool:getBankPnL",
         entityType: "report",
         entityRef: `${period.range.from}..${period.range.to}`,
-        input: { period: input.period },
+        input: { period: input.period, account: accountId },
         output: { moneyIn: pnl.moneyIn, moneyOut: pnl.moneyOut, net: pnl.net },
       }).catch(() => {});
 
-      return formatBankPnLReport({
+      // The picture goes into the chat before the reply. It's extra: if it
+      // can't be drawn or sent, the reply still carries every figure.
+      let chartSent = false;
+      if (ctx.sendChart && input.chart !== false && pnl.count > 0) {
+        try {
+          await ctx.sendChart({ pnl, periodLabel: period.label, accountName: account?.name });
+          chartSent = true;
+        } catch (err) {
+          console.warn(
+            "[bank-pnl] couldn't send the P&L picture:",
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+      }
+
+      const report = formatBankPnLReport({
         period,
         pnl,
         previous,
@@ -88,7 +134,11 @@ export function buildGetBankPnL(ctx: BankPnLToolContext) {
         syncedAt: state.lastSyncedAt,
         latestTransaction: latest,
         staleReason,
+        account: account ? { id: account.accountId, name: account.name } : undefined,
       });
+      return chartSent
+        ? `${report}\n\nA picture of this P&L (money in, money out, net, and spending by category with each one's share) was just sent to the user in this chat, above your reply. Keep the reply short: the headline figures, what stands out, and anything they need to act on. Don't list every category again.`
+        : report;
     },
   });
 }

@@ -35,16 +35,36 @@ export function toClaudeHistory(turns: WhatsAppTurn[]): Anthropic.Beta.BetaMessa
   return out;
 }
 
-/** The new message, with the photo first when there is one. */
+/** A PDF sent on WhatsApp (a bill), as base64. */
+export interface WhatsAppPdf {
+  base64: string;
+}
+
+/** The new message, with the photo or PDF first when there is one. */
 export function toClaudeContent(
   text: string,
   image?: WhatsAppImage,
+  pdf?: WhatsAppPdf,
 ): string | Anthropic.Beta.BetaContentBlockParam[] {
-  if (!image) return text;
-  return [
-    { type: "image", source: { type: "base64", media_type: image.mediaType, data: image.base64 } },
-    { type: "text", text },
-  ];
+  if (image) {
+    return [
+      {
+        type: "image",
+        source: { type: "base64", media_type: image.mediaType, data: image.base64 },
+      },
+      { type: "text", text },
+    ];
+  }
+  if (pdf) {
+    return [
+      {
+        type: "document",
+        source: { type: "base64", media_type: "application/pdf", data: pdf.base64 },
+      },
+      { type: "text", text },
+    ];
+  }
+  return text;
 }
 
 export async function runWhatsAppAgent(args: {
@@ -58,6 +78,7 @@ export async function runWhatsAppAgent(args: {
   history: WhatsAppTurn[];
   text: string;
   image?: WhatsAppImage;
+  pdf?: WhatsAppPdf;
   /** Numbers linked with invoicing can add clients and draft invoices. */
   canInvoice: boolean;
   /** Where invoice PDFs and Approve/Reject buttons go. Leave out to send none. */
@@ -72,7 +93,7 @@ export async function runWhatsAppAgent(args: {
     }),
     messages: [
       ...toClaudeHistory(args.history),
-      { role: "user", content: toClaudeContent(args.text, args.image) },
+      { role: "user", content: toClaudeContent(args.text, args.image, args.pdf) },
     ],
     tools: fromAiSdkTools(
       buildAgentToolsWhatsApp(args.orgId, {

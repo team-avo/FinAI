@@ -5,8 +5,9 @@ import { verifyWebhookSignature } from "@/lib/whatsapp/client";
 import { handleWhatsAppMessage, type WhatsAppInbound } from "@/lib/whatsapp/handle-message";
 
 export const runtime = "nodejs";
-// The reply is worked out after Meta has its answer (see POST), within this limit.
-export const maxDuration = 120;
+// The reply is worked out after Meta has its answer (see POST), within this
+// limit. Reading a PDF statement and importing it into Zoho can take minutes.
+export const maxDuration = 300;
 
 // Meta checks the webhook once, when it's set up in the Meta developer dashboard.
 export async function GET(req: NextRequest) {

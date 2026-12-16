@@ -63,6 +63,38 @@ describe("computeBankPnL", () => {
     expect(pnl.unsorted).toEqual({ count: 4, moneyIn: 1000, moneyOut: 5000 });
   });
 
+  it("lists lines left to see to in Zoho under who paid, apart from the unsorted ones", () => {
+    const pnl = computeBankPnL([
+      tx({
+        amount: "75000",
+        direction: "in",
+        zohoStatus: "uncategorized",
+        label: "Acme Labs Pvt Ltd",
+      }),
+      tx({ amount: "30000", direction: "in", zohoStatus: "uncategorized", label: "Acme Labs" }),
+      tx({ amount: "9000", direction: "out", zohoStatus: "uncategorized", label: "Bills paid" }),
+      tx({ amount: "1499", direction: "in", zohoStatus: "uncategorized", label: "Refunds" }),
+      tx({ amount: "60000", direction: "out", zohoStatus: "uncategorized" }),
+    ]);
+    // The same client written two ways is one line, under the fuller name.
+    expect(pnl.inBySource).toEqual([
+      { name: "Acme Labs Pvt Ltd", amount: 105000, count: 2 },
+      { name: "Refunds", amount: 1499, count: 1 },
+    ]);
+    expect(pnl.outByCategory).toEqual([
+      { name: "Unsorted", amount: 60000, count: 1 },
+      { name: "Bills paid", amount: 9000, count: 1 },
+    ]);
+    expect(pnl.toMatch).toMatchObject({ count: 4, moneyIn: 106499, moneyOut: 9000 });
+    expect(pnl.toMatch.lines.map((l) => [l.name, l.amount, l.direction])).toEqual([
+      ["Acme Labs Pvt Ltd", 75000, "in"],
+      ["Acme Labs", 30000, "in"],
+      ["Bills paid", 9000, "out"],
+      ["Refunds", 1499, "in"],
+    ]);
+    expect(pnl.unsorted).toEqual({ count: 1, moneyIn: 0, moneyOut: 60000 });
+  });
+
   it("leaves out transfers, owner money and excluded lines", () => {
     const pnl = computeBankPnL([
       tx({ amount: "50000", direction: "out", transactionType: "transfer_fund" }),

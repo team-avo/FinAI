@@ -10,6 +10,25 @@ describe("buildAgentToolsWhatsApp", () => {
     expect(stranger).not.toHaveProperty("getBankPnL");
   });
 
+  it("lets only the team's numbers import bank statements", () => {
+    const team = buildAgentToolsWhatsApp("advertout", {
+      canInvoice: true,
+      whatsappTo: "919800000001",
+    });
+    const stranger = buildAgentToolsWhatsApp("advertout", { canInvoice: false });
+
+    for (const name of [
+      "importBankStatement",
+      "addBankAccount",
+      "suggestBankCategories",
+      "changeBankCategories",
+      "recordBankCategories",
+    ]) {
+      expect(team).toHaveProperty(name);
+      expect(stranger).not.toHaveProperty(name);
+    }
+  });
+
   it("lets only the team's numbers touch the books with journal entries", () => {
     const team = buildAgentToolsWhatsApp("advertout", { canInvoice: true });
     const stranger = buildAgentToolsWhatsApp("advertout", { canInvoice: false });
