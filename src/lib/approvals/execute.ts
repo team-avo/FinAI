@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { postExpenseRecord } from "@/lib/ai/tools";
 import type { approvalQueue } from "@/lib/db/schema";
+import { postJournalApproval } from "@/lib/journals/drafts";
 import { getFreshConnection } from "@/lib/zoho/auth";
 import { voidZohoInvoice } from "@/lib/zoho/invoices";
 import { sendApprovedInvoice } from "./send-invoice";
@@ -71,6 +72,11 @@ export async function executeApproval(row: ApprovalRow): Promise<unknown> {
     // The draft already exists in Zoho; emailing it attaches the PDF and marks
     // it sent.
     return sendApprovedInvoice(row.id, invoiceSendPayloadSchema.parse(row.payload));
+  }
+
+  if (row.type === "journal_entry") {
+    // Opens any new accounts and posts the entry to the books it was drafted for.
+    return postJournalApproval(row);
   }
 
   // Other approval types are not auto-executed yet; approving records the decision.

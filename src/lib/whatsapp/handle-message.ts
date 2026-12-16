@@ -9,6 +9,7 @@ import {
 } from "@/lib/bank/statement-upload";
 import { db } from "@/lib/db/client";
 import { aiConversations, aiMessages } from "@/lib/db/schema";
+import { resolvePendingJournalByText } from "@/lib/journals/drafts";
 import { isReadableImage, runWhatsAppAgent, type WhatsAppImage, type WhatsAppPdf } from "./agent";
 import { downloadMedia, sendTextMessage } from "./client";
 import {
@@ -233,10 +234,26 @@ async function handle(message: WhatsAppInbound): Promise<void> {
 
   if (!userText.trim()) return;
 
-  // A plain YES / NO answers the sender's pending invoice, if they have one.
+  // A plain YES / NO answers the sender's pending journal entry or invoice, if
+  // they have one.
   if (type === "text" && canInvoice) {
     const decision = parseDecisionText(userText);
     if (decision) {
+      const journalAnswer = await resolvePendingJournalByText({
+        orgId,
+        from,
+        action: decision,
+      });
+      if (journalAnswer) {
+        await reply(from, journalAnswer);
+        // Kept in the chat so FinAI knows later that the entry was posted.
+        const conversationId = await conversationFor(sender, from);
+        await db.insert(aiMessages).values([
+          { conversationId, role: "user", content: userText },
+          { conversationId, role: "assistant", content: journalAnswer },
+        ]);
+        return;
+      }
       const answer = await resolvePendingInvoiceByText({ orgId, from, action: decision });
       if (answer) {
         await reply(from, answer);
@@ -245,19 +262,7 @@ async function handle(message: WhatsAppInbound): Promise<void> {
     }
   }
 
-  const [existing] = await db
-    .select()
-    .from(aiConversations)
-    .where(and(eq(aiConversations.orgId, orgId), eq(aiConversations.contactHandle, from)))
-    .limit(1);
-  const conversationId =
-    existing?.id ??
-    (
-      await db
-        .insert(aiConversations)
-        .values({ orgId, channel: "whatsapp", contactHandle: from, userId: sender.userId })
-        .returning()
-    )[0].id;
+  const conversationId = await conversationFor(sender, from);
 
   // The latest 20 messages, oldest first. A follow-up answer (a GSTIN, an
   // address) only makes sense next to the question that asked for it.
@@ -290,4 +295,27 @@ async function handle(message: WhatsAppInbound): Promise<void> {
 
   await reply(from, answer);
   await db.insert(aiMessages).values({ conversationId, role: "assistant", content: answer });
+}
+
+/** The sender's WhatsApp conversation with their company, started on their first message. */
+async function conversationFor(
+  sender: { orgId: string; userId: string | null },
+  from: string,
+): Promise<string> {
+  const [existing] = await db
+    .select()
+    .from(aiConversations)
+    .where(and(eq(aiConversations.orgId, sender.orgId), eq(aiConversations.contactHandle, from)))
+    .limit(1);
+  if (existing) return existing.id;
+  const [created] = await db
+    .insert(aiConversations)
+    .values({
+      orgId: sender.orgId,
+      channel: "whatsapp",
+      contactHandle: from,
+      userId: sender.userId,
+    })
+    .returning();
+  return created.id;
 }
