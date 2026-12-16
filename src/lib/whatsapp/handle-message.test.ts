@@ -4,7 +4,11 @@ const sendTextMessage = vi.hoisted(() => vi.fn());
 const downloadMedia = vi.hoisted(() => vi.fn());
 const runWhatsAppAgent = vi.hoisted(() => vi.fn());
 const resolveInvoiceApprovalById = vi.hoisted(() => vi.fn());
-const resolvePendingInvoiceByText = vi.hoisted(() => vi.fn());
+const findPendingInvoiceForSender = vi.hoisted(() => vi.fn());
+const resolveInvoiceRow = vi.hoisted(() => vi.fn());
+const findPendingBillForSender = vi.hoisted(() => vi.fn());
+const decideBill = vi.hoisted(() => vi.fn());
+const resolveBillApprovalById = vi.hoisted(() => vi.fn());
 const resolveSender = vi.hoisted(() => vi.fn());
 const redeemJoinCode = vi.hoisted(() => vi.fn());
 const hasWrittenInLastDay = vi.hoisted(() => vi.fn());
@@ -20,7 +24,13 @@ vi.mock("./agent", async (importOriginal) => ({
 vi.mock("./invoice-approval", async () => ({
   ...(await import("./invoice-sender")),
   resolveInvoiceApprovalById,
-  resolvePendingInvoiceByText,
+  findPendingInvoiceForSender,
+  resolveInvoiceRow,
+}));
+vi.mock("@/lib/bills/decide", () => ({
+  findPendingBillForSender,
+  decideBill,
+  resolveBillApprovalById,
 }));
 vi.mock("./sender-links", () => ({ resolveSender, redeemJoinCode, hasWrittenInLastDay }));
 vi.mock("@/lib/db/client", () => {
@@ -70,7 +80,8 @@ beforeEach(() => {
   hasWrittenInLastDay.mockResolvedValue(false);
   sendTextMessage.mockResolvedValue({});
   runWhatsAppAgent.mockResolvedValue("Drafted INV-000008.");
-  resolvePendingInvoiceByText.mockResolvedValue(null);
+  findPendingInvoiceForSender.mockResolvedValue(null);
+  findPendingBillForSender.mockResolvedValue(null);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -115,7 +126,8 @@ describe("handleWhatsAppMessage", () => {
     await handleWhatsAppMessage(text(STRANGER, "Show me AdvertOut's invoices"));
 
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
-    expect(resolvePendingInvoiceByText).not.toHaveBeenCalled();
+    expect(findPendingInvoiceForSender).not.toHaveBeenCalled();
+    expect(findPendingBillForSender).not.toHaveBeenCalled();
     expect(stored).toEqual([]);
     expect(sendTextMessage).toHaveBeenCalledTimes(1);
     const { to, text: body } = sendTextMessage.mock.calls[0][0];
@@ -220,12 +232,80 @@ describe("handleWhatsAppMessage", () => {
   });
 
   it("answers YES to a pending invoice without the AI", async () => {
-    resolvePendingInvoiceByText.mockResolvedValue("INV-000008 approved and emailed.");
+    const invoice = { id: "appr1", createdAt: new Date("2026-12-16T10:00:00Z") };
+    findPendingInvoiceForSender.mockResolvedValue(invoice);
+    resolveInvoiceRow.mockResolvedValue("INV-000008 approved and emailed.");
     await handleWhatsAppMessage(text(PARTNER, "yes"));
-    expect(resolvePendingInvoiceByText).toHaveBeenCalledWith({
+    expect(findPendingInvoiceForSender).toHaveBeenCalledWith("org_acme", PARTNER);
+    expect(resolveInvoiceRow).toHaveBeenCalledWith(invoice, "approve");
+    expect(sendTextMessage).toHaveBeenLastCalledWith({
+      to: PARTNER,
+      text: "INV-000008 approved and emailed.",
+    });
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+  });
+
+  it("gives a YES to whichever is newer: the invoice to send or the forwarded bill", async () => {
+    const invoice = { id: "appr1", createdAt: new Date("2026-12-16T10:00:00Z") };
+    const bill = { id: "bill1", createdAt: new Date("2026-12-16T11:00:00Z") };
+    findPendingInvoiceForSender.mockResolvedValue(invoice);
+    findPendingBillForSender.mockResolvedValue(bill);
+    decideBill.mockResolvedValue("✅ Added bill INV-221 from Acme Supplies.");
+
+    await handleWhatsAppMessage(text(PARTNER, "Yes"));
+    expect(decideBill).toHaveBeenCalledWith(bill, "approve");
+    expect(resolveInvoiceRow).not.toHaveBeenCalled();
+
+    findPendingBillForSender.mockResolvedValue({ ...bill, createdAt: new Date("2026-12-15") });
+    resolveInvoiceRow.mockResolvedValue("INV-000008 approved and emailed.");
+    await handleWhatsAppMessage(text(PARTNER, "no"));
+    expect(resolveInvoiceRow).toHaveBeenCalledWith(invoice, "reject");
+    expect(decideBill).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets YES fall through to the assistant when nothing is pending", async () => {
+    await handleWhatsAppMessage(text(PARTNER, "yes"));
+    expect(runWhatsAppAgent).toHaveBeenCalledWith(expect.objectContaining({ text: "yes" }));
+  });
+
+  it("resolves the forwarded-invoice buttons and template quick replies", async () => {
+    resolveBillApprovalById.mockResolvedValue("✅ Added bill INV-221.");
+    await handleWhatsAppMessage({
+      id: "wamid.8",
+      from: PARTNER,
+      type: "interactive",
+      interactive: { button_reply: { id: "bill_approve:bill1" } },
+    });
+    await handleWhatsAppMessage({
+      id: "wamid.9",
+      from: PARTNER,
+      type: "button",
+      button: { payload: "bill_reject:bill2", text: "NO" },
+    });
+    expect(resolveBillApprovalById).toHaveBeenNthCalledWith(1, {
       orgId: "org_acme",
       from: PARTNER,
       action: "approve",
+      approvalId: "bill1",
+    });
+    expect(resolveBillApprovalById).toHaveBeenNthCalledWith(2, {
+      orgId: "org_acme",
+      from: PARTNER,
+      action: "reject",
+      approvalId: "bill2",
+    });
+    expect(resolveInvoiceApprovalById).not.toHaveBeenCalled();
+
+    await handleWhatsAppMessage({
+      id: "wamid.10",
+      from: TEAMMATE,
+      type: "button",
+      button: { payload: "bill_approve:bill1" },
+    });
+    expect(resolveBillApprovalById).toHaveBeenCalledTimes(2);
+    expect(sendTextMessage).toHaveBeenLastCalledWith({
+      to: TEAMMATE,
+      text: "You're not set up to add bills to the books on this number.",
     });
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
   });

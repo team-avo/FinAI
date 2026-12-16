@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { checkInvoiceBounces } from "@/lib/approvals/bounces";
 import {
@@ -27,6 +27,9 @@ import { logActivity } from "./activity";
 // and this router act on a queued item identically. The approve mutation only
 // claims rows whose orgId matches ctx.orgId, keeping org consistent.
 
+/** The approval types the Approvals page shows and counts. */
+const APPROVALS_PAGE_TYPES = ["invoice_send", "bill_record"] as const;
+
 export const approvalsRouter = router({
   list: protectedProcedure
     .input(
@@ -38,12 +41,12 @@ export const approvalsRouter = router({
         .optional(),
     )
     .query(async ({ ctx, input }) => {
-      // V1-only: the Approvals surface shows invoice drafts and nothing else.
-      // Legacy approval types (receipt_categorize / expense_record /
-      // large_categorize) are never surfaced here.
+      // V1-only: the Approvals surface shows invoice drafts and vendor invoices
+      // forwarded by email. Legacy approval types (receipt_categorize /
+      // expense_record / large_categorize) are never surfaced here.
       const conditions = [
         eq(approvalQueue.orgId, ctx.orgId),
-        eq(approvalQueue.type, "invoice_send"),
+        inArray(approvalQueue.type, APPROVALS_PAGE_TYPES),
       ];
       if (input?.status && input.status !== "all") {
         conditions.push(eq(approvalQueue.status, input.status));
@@ -69,7 +72,7 @@ export const approvalsRouter = router({
       .where(
         and(
           eq(approvalQueue.orgId, ctx.orgId),
-          eq(approvalQueue.type, "invoice_send"),
+          inArray(approvalQueue.type, APPROVALS_PAGE_TYPES),
           eq(approvalQueue.status, "pending"),
         ),
       );

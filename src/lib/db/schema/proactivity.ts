@@ -40,6 +40,8 @@ export const approvalTypeEnum = pgEnum("approval_type", [
   "invoice_send",
   "expense_record",
   "large_categorize",
+  // A vendor invoice forwarded by email; approving records it in Zoho as a bill.
+  "bill_record",
 ]);
 
 export const approvalStatusEnum = pgEnum("approval_status", [
@@ -53,6 +55,7 @@ export const approvalSourceEnum = pgEnum("approval_source", [
   "whatsapp",
   "web",
   "cron",
+  "email",
 ]);
 
 export const briefingTypeEnum = pgEnum("briefing_type", ["morning", "weekly"]);

@@ -34,6 +34,7 @@ const STATUS_COLORS: Record<string, string> = {
 const TYPE_LABELS: Record<string, string> = {
   receipt_categorize: "Receipt categorisation",
   invoice_send: "Invoice send",
+  bill_record: "Vendor invoice (email)",
   expense_record: "Expense record",
   large_categorize: "Large expense",
 };
@@ -48,7 +49,17 @@ function timeAgo(date: Date | string) {
   return new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
-function PayloadSummary({ type, payload }: { type: string; payload: Record<string, unknown> }) {
+function PayloadSummary({
+  id,
+  type,
+  payload,
+  pending,
+}: {
+  id: string;
+  type: string;
+  payload: Record<string, unknown>;
+  pending: boolean;
+}) {
   if (type === "expense_record") {
     const total = payload.totalAmount as number | undefined;
     const vendor = payload.vendorName as string | undefined;
@@ -102,6 +113,9 @@ function PayloadSummary({ type, payload }: { type: string; payload: Record<strin
       </div>
     );
   }
+  if (type === "bill_record") {
+    return <BillRecordSummary id={id} payload={payload} pending={pending} />;
+  }
   if (type === "receipt_categorize") {
     const vendor = payload.vendorName as string | undefined;
     const raw = payload.rawText as string | undefined;
@@ -126,6 +140,71 @@ function PayloadSummary({ type, payload }: { type: string; payload: Record<strin
     <pre className="text-[11px] text-fg-muted mt-1 bg-bg-elevated rounded p-1.5 overflow-x-auto max-h-20">
       {JSON.stringify(payload, null, 2)}
     </pre>
+  );
+}
+
+/** A vendor invoice forwarded by email, waiting to be added to Zoho as a bill. */
+function BillRecordSummary({
+  id,
+  payload,
+  pending,
+}: {
+  id: string;
+  payload: Record<string, unknown>;
+  /** The file is kept only until someone decides, so link to it while pending. */
+  pending: boolean;
+}) {
+  const invoice = (payload.invoice ?? {}) as {
+    vendorName?: string | null;
+    vendorGstin?: string | null;
+    invoiceNumber?: string | null;
+    invoiceDate?: string | null;
+    total?: number | null;
+  };
+  const warnings = (payload.warnings as string[] | undefined) ?? [];
+  const forwardedBy = payload.forwardedBy as string | undefined;
+  const vendorEmail = payload.vendorEmail as string | null | undefined;
+  return (
+    <div className="text-[12px] text-fg-muted mt-1 space-y-0.5">
+      <p>
+        Vendor: <span className="text-fg font-medium">{invoice.vendorName ?? "Unknown"}</span>
+        {vendorEmail && <span> ({vendorEmail})</span>}
+      </p>
+      {invoice.invoiceNumber && (
+        <p>
+          Invoice: <span className="text-fg">{invoice.invoiceNumber}</span>
+          {invoice.invoiceDate && <span> · {invoice.invoiceDate}</span>}
+        </p>
+      )}
+      {invoice.vendorGstin && <p>GSTIN: {invoice.vendorGstin}</p>}
+      {invoice.total != null && (
+        <p>
+          Amount: <span className="text-fg font-semibold">{formatINR(invoice.total)}</span>
+        </p>
+      )}
+      {warnings.map((w) => (
+        <p key={w} className="text-warning">
+          ⚠ {w}
+        </p>
+      ))}
+      <p className="opacity-70">
+        {forwardedBy ? `Forwarded by ${forwardedBy}. ` : ""}Approving adds it to Zoho Books as a
+        bill.
+        {pending && payload.fileName ? (
+          <>
+            {" "}
+            <a
+              href={`/api/approvals/${id}/bill-file`}
+              className="underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View invoice
+            </a>
+          </>
+        ) : null}
+      </p>
+    </div>
   );
 }
 
@@ -558,7 +637,12 @@ export default function ApprovalsPage() {
                           }
                         />
                       ) : (
-                        <PayloadSummary type={item.type} payload={payload} />
+                        <PayloadSummary
+                          id={item.id}
+                          type={item.type}
+                          payload={payload}
+                          pending={isPending}
+                        />
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">

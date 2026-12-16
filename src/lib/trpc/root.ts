@@ -3,6 +3,7 @@ import { activityRouter } from "./routers/activity";
 import { aggregateRouter } from "./routers/aggregate";
 import { approvalsRouter } from "./routers/approvals";
 import { bankRouter } from "./routers/bank";
+import { billInboxRouter } from "./routers/bill-inbox";
 import { briefingsRouter } from "./routers/briefings";
 import { contactsRouter } from "./routers/contacts";
 import { dashboardRouter } from "./routers/dashboard";
@@ -41,6 +42,7 @@ export const appRouter = router({
   briefings: briefingsRouter,
   zoho: zohoRouter,
   whatsapp: whatsappRouter,
+  billInbox: billInboxRouter,
 });
 
 export type AppRouter = typeof appRouter;

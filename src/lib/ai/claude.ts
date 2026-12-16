@@ -48,7 +48,7 @@ export interface AgentReply {
 
 let client: Anthropic | undefined;
 /** Created on first use, so importing this file never needs the API key. */
-function anthropic(): Anthropic {
+export function anthropic(): Anthropic {
   client ??= new Anthropic();
   return client;
 }

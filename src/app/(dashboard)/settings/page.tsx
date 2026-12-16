@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
+import { BillInboxCard } from "@/components/settings/bill-inbox";
 import { TeamTab } from "@/components/settings/team-tab";
 import { WhatsAppConnectCard } from "@/components/settings/whatsapp-connect";
 import { Badge } from "@/components/ui/badge";
@@ -620,6 +621,8 @@ function IntegrationsTab() {
       </Card>
 
       <WhatsAppConnectCard />
+
+      <BillInboxCard />
     </div>
   );
 }

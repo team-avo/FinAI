@@ -1,12 +1,15 @@
 import { and, desc, eq } from "drizzle-orm";
+import { decideBill, findPendingBillForSender, resolveBillApprovalById } from "@/lib/bills/decide";
+import { parseBillButton } from "@/lib/bills/payload";
 import { db } from "@/lib/db/client";
 import { aiConversations, aiMessages } from "@/lib/db/schema";
 import { isReadableImage, runWhatsAppAgent, type WhatsAppImage } from "./agent";
 import { downloadMedia, sendTextMessage } from "./client";
 import {
+  findPendingInvoiceForSender,
   parseDecisionText,
   resolveInvoiceApprovalById,
-  resolvePendingInvoiceByText,
+  resolveInvoiceRow,
 } from "./invoice-approval";
 import { parseJoinCode } from "./join-code";
 import {
@@ -45,6 +48,8 @@ export interface WhatsAppInbound {
   audio?: WhatsAppMedia;
   voice?: WhatsAppMedia;
   interactive?: { button_reply?: { id?: string } };
+  /** A tapped quick reply on a template message (e.g. the forwarded-invoice alert). */
+  button?: { payload?: string; text?: string };
 }
 
 const BILL_PHOTO_PROMPT =
@@ -118,6 +123,25 @@ async function handle(message: WhatsAppInbound): Promise<void> {
   }
   const { orgId, canInvoice } = sender;
 
+  // YES / NO on a forwarded vendor invoice: a reply button, or a quick reply
+  // on the template sent outside WhatsApp's 24-hour window.
+  const billButton = parseBillButton(
+    type === "interactive"
+      ? (message.interactive?.button_reply?.id ?? "")
+      : type === "button"
+        ? (message.button?.payload ?? "")
+        : "",
+  );
+  if (billButton) {
+    if (!canInvoice) {
+      await reply(from, "You're not set up to add bills to the books on this number.");
+      return;
+    }
+    await reply(from, await resolveBillApprovalById({ orgId, from, ...billButton }));
+    return;
+  }
+  if (type === "button") return;
+
   // Approve / Reject buttons on an invoice resolve it directly, without the AI.
   if (type === "interactive") {
     const buttonId = message.interactive?.button_reply?.id ?? "";
@@ -178,11 +202,21 @@ async function handle(message: WhatsAppInbound): Promise<void> {
 
   if (!userText.trim()) return;
 
-  // A plain YES / NO answers the sender's pending invoice, if they have one.
+  // A plain YES / NO answers the newest thing waiting on this sender: an
+  // invoice to send, or a forwarded vendor invoice to add as a bill.
   if (type === "text" && canInvoice) {
     const decision = parseDecisionText(userText);
     if (decision) {
-      const answer = await resolvePendingInvoiceByText({ orgId, from, action: decision });
+      const [invoice, bill] = await Promise.all([
+        findPendingInvoiceForSender(orgId, from),
+        findPendingBillForSender(orgId, from),
+      ]);
+      const answer =
+        bill && (!invoice || bill.createdAt > invoice.createdAt)
+          ? await decideBill(bill, decision)
+          : invoice
+            ? await resolveInvoiceRow(invoice, decision)
+            : null;
       if (answer) {
         await reply(from, answer);
         return;

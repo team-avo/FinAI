@@ -166,6 +166,25 @@ export async function resolvePendingInvoiceByText(args: {
   from: string;
   action: "approve" | "reject";
 }): Promise<string | null> {
+  const mine = await findPendingInvoiceForSender(args.orgId, args.from);
+  if (!mine) return null; // nothing pending for this sender — fall through to agent
+  return resolveInvoiceRow(mine, args.action);
+}
+
+/** Approve or reject a pending invoice_send row already checked against the sender. */
+export function resolveInvoiceRow(
+  row: typeof approvalQueue.$inferSelect,
+  action: "approve" | "reject",
+): Promise<string> {
+  return action === "approve" ? approve(row) : reject(row);
+}
+
+/** The sender's most recent pending invoice, or null. */
+export async function findPendingInvoiceForSender(
+  orgId: string,
+  from: string,
+): Promise<typeof approvalQueue.$inferSelect | null> {
+  const args = { orgId, from };
   const rows = await db
     .select()
     .from(approvalQueue)
@@ -180,15 +199,14 @@ export async function resolvePendingInvoiceByText(args: {
     .limit(10);
 
   const fromDigits = normalizePhone(args.from);
-  const mine = rows.find((r) => {
-    try {
-      const p = parseInvoiceSendPayload(r);
-      return p.whatsappTo != null && normalizePhone(p.whatsappTo) === fromDigits;
-    } catch {
-      return false;
-    }
-  });
-
-  if (!mine) return null; // nothing pending for this sender — fall through to agent
-  return args.action === "approve" ? approve(mine) : reject(mine);
+  return (
+    rows.find((r) => {
+      try {
+        const p = parseInvoiceSendPayload(r);
+        return p.whatsappTo != null && normalizePhone(p.whatsappTo) === fromDigits;
+      } catch {
+        return false;
+      }
+    }) ?? null
+  );
 }
