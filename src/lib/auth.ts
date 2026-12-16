@@ -1,7 +1,8 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { db } from "@/lib/db/client";
-import { users, sessions, accounts, verifications } from "@/lib/db/schema";
+import { accounts, sessions, users, verifications } from "@/lib/db/schema";
 
 export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET ?? "dev-secret-change-before-production",
@@ -15,6 +16,20 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+  },
+
+  hooks: {
+    // Nobody can create an account from the browser: companies sign up on the
+    // landing page, the FinAI team approves them, and the approval email lets
+    // the owner set a password (see src/lib/auth/create-account.ts). Calls made
+    // on the server, like the seed scripts, have no request and still work.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-up/email" && ctx.request) {
+        throw new APIError("FORBIDDEN", {
+          message: "Sign up on the FinAI website. We'll email you once your account is approved.",
+        });
+      }
+    }),
   },
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { LogOut, Settings, User } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,14 +10,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useSession, signOut } from "@/lib/auth-client";
+import { signOut, useSession } from "@/lib/auth-client";
 
 export function UserMenu() {
   const { data: session } = useSession();
   const router = useRouter();
 
   const initials = session?.user?.name
-    ? session.user.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
+    ? session.user.name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
     : "??";
 
   async function handleSignOut() {
@@ -29,7 +34,8 @@ export function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-accent/20 text-accent text-[11px] font-semibold hover:bg-accent/30 transition-colors ring-0 outline-none"
+          type="button"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-brand/15 text-brand text-[11px] font-semibold hover:bg-brand/25 transition-colors ring-0 outline-none"
           title={session?.user?.name ?? "Account"}
         >
           {initials}

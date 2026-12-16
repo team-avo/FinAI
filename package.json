@@ -19,7 +19,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx --env-file=.env.local scripts/seed-demo-users.ts",
     "db:seed:demo": "tsx --env-file=.env.local scripts/seed-demo-data.ts",
-    "db:seed:prod": "tsx scripts/seed-demo-users.ts"
+    "db:seed:prod": "tsx scripts/seed-demo-users.ts",
+    "admin:grant": "tsx --env-file-if-exists=.env.local scripts/grant-super-admin.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.67",

@@ -10,6 +10,8 @@ export type Context = {
   userId: string | null;
   /** The user's role in the org; null when unauthenticated / not a member. */
   role: MemberRole | null;
+  /** The caller's IP address when the host reports one (Vercel does). */
+  ip?: string | null;
 };
 
 export async function createContext({ req }: FetchCreateContextFnOptions): Promise<Context> {
@@ -50,5 +52,10 @@ export async function createContext({ req }: FetchCreateContextFnOptions): Promi
     }
   }
 
-  return { orgId, userId, role };
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    null;
+
+  return { orgId, userId, role, ip };
 }

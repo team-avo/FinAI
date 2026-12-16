@@ -1,27 +1,26 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { MessageSquare } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { usePathname } from "next/navigation";
 import { CommandPalette } from "@/components/command-palette";
 import { UserMenu } from "@/components/dashboard/user-menu";
+import { Button } from "@/components/ui/button";
 
 const ROUTE_LABELS: Record<string, string> = {
   "/": "Dashboard",
+  "/dashboard": "Home",
+  "/clients": "Clients",
   "/invoices": "Invoices",
-  "/expenses": "Expenses",
-  "/contacts": "Contacts",
-  "/items": "Items",
+  "/payments": "Payments received",
+  "/expenses": "Bills & expenses",
   "/reports": "Reports",
-  "/chat": "AI Chat",
   "/settings": "Settings",
-  "/activity": "AI Activity",
-  "/notifications": "Notifications",
+  "/activity": "FinAI activity",
   "/approvals": "Approvals",
 };
 
 function getBreadcrumb(pathname: string): string {
-  const base = "/" + pathname.split("/")[1];
+  const base = `/${pathname.split("/")[1]}`;
   return ROUTE_LABELS[base] ?? "FinAI";
 }
 
@@ -29,7 +28,7 @@ export function Topbar({ onOpenChat }: { onOpenChat?: () => void }) {
   const pathname = usePathname();
 
   return (
-    <header className="fixed top-0 left-12 right-0 z-30 h-11 border-b border-border bg-bg/80 backdrop-blur-md flex items-center px-4 gap-3">
+    <header className="fixed top-0 left-[var(--sidebar-w)] right-0 transition-[left] duration-200 z-30 h-11 border-b border-border bg-bg/80 backdrop-blur-md flex items-center px-4 gap-3">
       <span className="text-[13px] font-medium text-fg">{getBreadcrumb(pathname)}</span>
 
       <div className="ml-auto flex items-center gap-2">

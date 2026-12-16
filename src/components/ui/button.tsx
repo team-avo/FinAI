@@ -1,7 +1,7 @@
 "use client";
 
 import { Slot } from "@radix-ui/react-slot";
-import { type VariantProps, cva } from "class-variance-authority";
+import { cva, type VariantProps } from "class-variance-authority";
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
@@ -10,8 +10,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          "bg-accent text-accent-fg hover:bg-accent/90 shadow-[0_0_16px_-4px_var(--color-accent)]",
+        default: "bg-brand-gradient text-white font-semibold hover:brightness-110",
         secondary:
           "bg-bg-elevated text-fg border border-border hover:bg-bg-subtle hover:border-border-strong",
         ghost: "text-fg-muted hover:text-fg hover:bg-bg-elevated",

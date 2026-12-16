@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { LandingPage } from "@/components/landing/landing-page";
 
 export const metadata: Metadata = {
-  title: "Books that keep themselves",
+  title: "Bookkeeping as easy as sending a text",
   description:
-    "AI-native accounting for Indian small businesses. Run your books on WhatsApp — snap a bill, send a voice note, type a line, and FinAI keeps real, GST-ready books.",
+    "FinAI is an AI accountant on WhatsApp for Indian businesses. Send a bill, a bank statement or a question, and FinAI keeps your Zoho Books up to date and shows you where your money went.",
 };
 
 export default function Page() {

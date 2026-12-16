@@ -9,6 +9,7 @@ import {
   resolveInvoiceApprovalById,
   resolvePendingInvoiceByText,
 } from "./invoice-approval";
+import { WHATSAPP_ORG_ID } from "./org";
 import { transcribeAudio } from "./transcribe";
 
 /**
@@ -16,7 +17,7 @@ import { transcribeAudio } from "./transcribe";
  * it has answered Meta, so it can take as long as Claude and Zoho need.
  */
 
-const ORG_ID = "advertout";
+const ORG_ID = WHATSAPP_ORG_ID;
 
 interface WhatsAppMedia {
   id?: string;

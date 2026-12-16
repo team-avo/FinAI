@@ -15,3 +15,5 @@ export * from "./ai";
 export * from "./dashboards";
 export * from "./proactivity";
 export * from "./zoho";
+export * from "./platform-admins";
+export * from "./signups";

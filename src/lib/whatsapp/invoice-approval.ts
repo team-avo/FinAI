@@ -9,13 +9,13 @@ import { db } from "@/lib/db/client";
 import { approvalQueue } from "@/lib/db/schema";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { normalizePhone } from "./invoice-sender";
+import { WHATSAPP_ORG_ID } from "./org";
 
 // Re-exported so the webhook can import the allow-list + decision parser from
 // one place; the pure implementations live in ./invoice-sender (IO-free, tested).
 export { isInvoiceSender, parseDecisionText } from "./invoice-sender";
 
-// Phase-1 capture org (hard-coded alongside the webhook until ORG_ID is lifted).
-const ORG_ID = "advertout";
+const ORG_ID = WHATSAPP_ORG_ID;
 
 /** Atomically claim a pending row for a terminal status; null if already handled. */
 async function claim(approvalId: string, status: "approved" | "rejected") {

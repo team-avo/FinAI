@@ -18,6 +18,9 @@ import { bankRouter } from "./routers/bank";
 import { activityRouter } from "./routers/activity";
 import { briefingsRouter } from "./routers/briefings";
 import { zohoRouter } from "./routers/zoho";
+import { adminRouter } from "./routers/admin";
+import { homeRouter } from "./routers/home";
+import { signupsRouter } from "./routers/signups";
 
 export const appRouter = router({
   contacts: contactsRouter,
@@ -39,6 +42,9 @@ export const appRouter = router({
   activity: activityRouter,
   briefings: briefingsRouter,
   zoho: zohoRouter,
+  signups: signupsRouter,
+  admin: adminRouter,
+  home: homeRouter,
 });
 
 export type AppRouter = typeof appRouter;

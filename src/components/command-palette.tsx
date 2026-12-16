@@ -1,15 +1,32 @@
 "use client";
 
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "cmdk";
-import { ClipboardList, Search, Settings } from "lucide-react";
+import {
+  BarChart3,
+  ClipboardList,
+  FileText,
+  House,
+  Receipt,
+  Search,
+  Settings,
+  Sparkles,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-// V1-only: the command palette mirrors the shipped surface — Approvals (invoice
-// review) and Settings (connect Zoho). Invoice creation lives in the AI
-// assistant, not a route, so there is no "New Invoice" command here.
+// The command palette mirrors the sidebar. Invoice creation lives in the AI
+// assistant and WhatsApp, not a route, so there is no "New Invoice" command.
 const NAVIGATION = [
+  { label: "Home", icon: House, href: "/dashboard" },
   { label: "Approvals", icon: ClipboardList, href: "/approvals" },
+  { label: "FinAI activity", icon: Sparkles, href: "/activity" },
+  { label: "Clients", icon: Users, href: "/clients" },
+  { label: "Invoices", icon: FileText, href: "/invoices" },
+  { label: "Payments received", icon: Wallet, href: "/payments" },
+  { label: "Bills & expenses", icon: Receipt, href: "/expenses" },
+  { label: "Reports", icon: BarChart3, href: "/reports" },
   { label: "Settings", icon: Settings, href: "/settings" },
 ];
 

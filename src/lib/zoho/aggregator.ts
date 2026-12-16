@@ -10,20 +10,8 @@
  */
 
 import { cacheGet, cacheSet } from "@/lib/cache/redis";
-import { zohoFetch, zohoFetchAll } from "./client";
-import type { ZohoConnection } from "@/lib/db/schema";
-import type {
-  ZohoBankAccount,
-  ZohoBill,
-  ZohoChartOfAccount,
-  ZohoCustomerPayment,
-  ZohoExpense,
-  ZohoInvoice,
-  ZohoOrgInfo,
-} from "./types";
 import type {
   AnomalyAlert,
-  AIActivityItem,
   BankAccount,
   CategorySpend,
   CustomerSummary,
@@ -35,6 +23,17 @@ import type {
   PaymentRecord,
   VendorSummary,
 } from "@/lib/dashboard/types";
+import type { ZohoConnection } from "@/lib/db/schema";
+import { zohoFetch, zohoFetchAll } from "./client";
+import type {
+  ZohoBankAccount,
+  ZohoBill,
+  ZohoChartOfAccount,
+  ZohoCustomerPayment,
+  ZohoExpense,
+  ZohoInvoice,
+  ZohoOrgInfo,
+} from "./types";
 
 const CACHE_TTL_SEC = 5 * 60;
 
@@ -72,6 +71,7 @@ function mapInvStatus(s: string): InvoiceRecord["status"] {
   if (norm === "overdue") return "overdue";
   if (norm === "partially_paid" || norm === "partial") return "partial";
   if (norm === "draft") return "draft";
+  if (norm === "void") return "void";
   return "sent";
 }
 
@@ -80,13 +80,18 @@ function mapInvStatus(s: string): InvoiceRecord["status"] {
 // ─────────────────────────────────────────────────────────────────────────────
 function toInvoiceRecord(z: ZohoInvoice): InvoiceRecord {
   const total = Number(z.total ?? 0);
-  const paid = Number(z.payment_made ?? z.paid_amount ?? Math.max(0, total - Number(z.balance ?? 0)));
-  const due = Number(z.balance ?? Math.max(0, total - paid));
+  const status = mapInvStatus(z.status);
+  // A draft hasn't been sent and a void invoice is cancelled: neither is owed
+  // or paid, though Zoho reports a draft's full total as its balance.
+  const open = status !== "draft" && status !== "void";
+  const paid = open
+    ? Number(z.payment_made ?? z.paid_amount ?? Math.max(0, total - Number(z.balance ?? 0)))
+    : 0;
+  const due = open ? Number(z.balance ?? Math.max(0, total - paid)) : 0;
   const dueDate = new Date(z.due_date);
   const today = new Date();
-  const daysOverdue = due > 0 && dueDate < today
-    ? Math.floor((today.getTime() - dueDate.getTime()) / 86_400_000)
-    : 0;
+  const daysOverdue =
+    due > 0 && dueDate < today ? Math.floor((today.getTime() - dueDate.getTime()) / 86_400_000) : 0;
 
   const cgst = Number(z.cgst_total ?? 0);
   const sgst = Number(z.sgst_total ?? 0);
@@ -99,7 +104,7 @@ function toInvoiceRecord(z: ZohoInvoice): InvoiceRecord {
     customerName: z.customer_name,
     issueDate: z.date,
     dueDate: z.due_date,
-    status: mapInvStatus(z.status),
+    status,
     total,
     amountPaid: paid,
     amountDue: due,
@@ -235,7 +240,9 @@ function buildTopVendors(expenses: ExpenseRecord[], now: Date): VendorSummary[] 
     v.expenseCount += 1;
     vmap.set(e.vendorId, v);
   }
-  return Array.from(vmap.values()).sort((a, b) => b.totalSpend - a.totalSpend).slice(0, 10);
+  return Array.from(vmap.values())
+    .sort((a, b) => b.totalSpend - a.totalSpend)
+    .slice(0, 10);
 }
 
 function buildCustomerSummaries(invoices: InvoiceRecord[]): CustomerSummary[] {
@@ -261,7 +268,11 @@ function buildCustomerSummaries(invoices: InvoiceRecord[]): CustomerSummary[] {
   return Array.from(cmap.values()).sort((a, b) => b.totalRevenue - a.totalRevenue);
 }
 
-function buildMonthlyTrend(invoices: InvoiceRecord[], expenses: ExpenseRecord[], now: Date): MonthlyPnL[] {
+function buildMonthlyTrend(
+  invoices: InvoiceRecord[],
+  expenses: ExpenseRecord[],
+  now: Date,
+): MonthlyPnL[] {
   const out: MonthlyPnL[] = [];
   for (let monthBack = 5; monthBack >= 0; monthBack--) {
     const monthDate = new Date(now.getFullYear(), now.getMonth() - monthBack, 1);
@@ -287,7 +298,11 @@ function buildMonthlyTrend(invoices: InvoiceRecord[], expenses: ExpenseRecord[],
   return out;
 }
 
-function buildDailyCashFlow(payments: PaymentRecord[], expenses: ExpenseRecord[], now: Date): DailyCashFlow[] {
+function buildDailyCashFlow(
+  payments: PaymentRecord[],
+  expenses: ExpenseRecord[],
+  now: Date,
+): DailyCashFlow[] {
   const out: DailyCashFlow[] = [];
   const monthStart = startOfMonth(now);
   for (const d = new Date(monthStart); d <= now; d.setDate(d.getDate() + 1)) {
@@ -346,22 +361,37 @@ export async function buildZohoAggregate(conn: ZohoConnection): Promise<Dashboar
   const lastMonthEnd = endOfMonth(new Date(now.getFullYear(), now.getMonth() - 1, 1));
 
   // ── Parallel fetches ─────────────────────────────────────────────────────
-  const [orgInfo, allInvoices, allExpenses, openBills, banks, payments, accounts] = await Promise.all([
-    fetchOrg(conn),
-    zohoFetchAll<ZohoInvoice>(conn, "/invoices", "invoices", { query: { date_start: fmt(fyStart) } }, 10, 200),
-    zohoFetchAll<ZohoExpense>(conn, "/expenses", "expenses", { query: { date_start: fmt(fyStart) } }, 10, 200),
-    zohoFetchAll<ZohoBill>(conn, "/bills", "bills", { query: { status: "open" } }, 5, 200),
-    zohoFetchAll<ZohoBankAccount>(conn, "/bankaccounts", "bankaccounts", {}, 2, 200),
-    zohoFetchAll<ZohoCustomerPayment>(
-      conn,
-      "/customerpayments",
-      "customerpayments",
-      { query: { date_start: fmt(lastMonthStart) } },
-      5,
-      200,
-    ),
-    zohoFetchAll<ZohoChartOfAccount>(conn, "/chartofaccounts", "chartofaccounts", {}, 5, 200),
-  ]);
+  const [orgInfo, allInvoices, allExpenses, openBills, banks, payments, accounts] =
+    await Promise.all([
+      fetchOrg(conn),
+      zohoFetchAll<ZohoInvoice>(
+        conn,
+        "/invoices",
+        "invoices",
+        { query: { date_start: fmt(fyStart) } },
+        10,
+        200,
+      ),
+      zohoFetchAll<ZohoExpense>(
+        conn,
+        "/expenses",
+        "expenses",
+        { query: { date_start: fmt(fyStart) } },
+        10,
+        200,
+      ),
+      zohoFetchAll<ZohoBill>(conn, "/bills", "bills", { query: { status: "open" } }, 5, 200),
+      zohoFetchAll<ZohoBankAccount>(conn, "/bankaccounts", "bankaccounts", {}, 2, 200),
+      zohoFetchAll<ZohoCustomerPayment>(
+        conn,
+        "/customerpayments",
+        "customerpayments",
+        { query: { date_start: fmt(lastMonthStart) } },
+        5,
+        200,
+      ),
+      zohoFetchAll<ZohoChartOfAccount>(conn, "/chartofaccounts", "chartofaccounts", {}, 5, 200),
+    ]);
 
   // ── Build lookups ────────────────────────────────────────────────────────
   const accountCodeMap = new Map<string, string>();
@@ -414,7 +444,9 @@ export async function buildZohoAggregate(conn: ZohoConnection): Promise<Dashboar
   const itc = expenses.reduce((s, e) => s + e.taxAmount, 0);
 
   const today = fmt(now);
-  const recentInvoices = [...invoices].sort((a, b) => b.issueDate.localeCompare(a.issueDate)).slice(0, 8);
+  const recentInvoices = [...invoices]
+    .sort((a, b) => b.issueDate.localeCompare(a.issueDate))
+    .slice(0, 8);
   const recentExpenses = [...expenses].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   const recentPayments = [...paymentsOut].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
 
@@ -471,7 +503,8 @@ export async function buildZohoAggregate(conn: ZohoConnection): Promise<Dashboar
       all: invoices,
       recent: recentInvoices,
       createdMtd: invoices.filter((i) => new Date(i.issueDate) >= monthStart).length,
-      averageValue: invoices.length > 0 ? invoices.reduce((s, i) => s + i.total, 0) / invoices.length : 0,
+      averageValue:
+        invoices.length > 0 ? invoices.reduce((s, i) => s + i.total, 0) / invoices.length : 0,
     },
     expensesData: {
       all: expenses,
@@ -516,8 +549,14 @@ export async function buildZohoAggregate(conn: ZohoConnection): Promise<Dashboar
 
 async function fetchOrg(conn: ZohoConnection): Promise<ZohoOrgInfo | null> {
   try {
-    const data = await zohoFetch<{ organizations: ZohoOrgInfo[] }>(conn, "/organizations", { skipOrgId: true });
-    return data.organizations?.find((o) => o.organization_id === conn.zohoOrgId) ?? data.organizations?.[0] ?? null;
+    const data = await zohoFetch<{ organizations: ZohoOrgInfo[] }>(conn, "/organizations", {
+      skipOrgId: true,
+    });
+    return (
+      data.organizations?.find((o) => o.organization_id === conn.zohoOrgId) ??
+      data.organizations?.[0] ??
+      null
+    );
   } catch {
     return null;
   }

@@ -20,7 +20,8 @@ export interface InvoiceRecord {
   customerName: string;
   issueDate: string;
   dueDate: string;
-  status: "draft" | "sent" | "paid" | "overdue" | "partial";
+  /** "void" covers Zoho's void and FinAI's cancelled: nothing paid, nothing due. */
+  status: "draft" | "sent" | "paid" | "overdue" | "partial" | "void";
   total: number;
   amountPaid: number;
   amountDue: number;
@@ -50,7 +51,7 @@ export interface ExpenseRecord {
   taxAmount: number;
   totalAmount: number;
   hasReceipt: boolean;
-  source: "bank_feed" | "whatsapp" | "manual";
+  source: "bank_feed" | "whatsapp" | "manual" | "email" | "upload";
   notes?: string;
 }
 
