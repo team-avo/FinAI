@@ -9,23 +9,23 @@ import { db } from "@/lib/db/client";
 import { approvalQueue } from "@/lib/db/schema";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { normalizePhone } from "./invoice-sender";
-import { WHATSAPP_ORG_ID } from "./org";
 
-// Re-exported so the webhook can import the allow-list + decision parser from
-// one place; the pure implementations live in ./invoice-sender (IO-free, tested).
-export { isInvoiceSender, parseDecisionText } from "./invoice-sender";
+// Re-exported so the webhook can import the decision parser from here; the
+// pure implementation lives in ./invoice-sender (IO-free, tested).
+export { parseDecisionText } from "./invoice-sender";
 
-const ORG_ID = WHATSAPP_ORG_ID;
+// Every lookup here is scoped to the sender's org (resolved from their number
+// by ./sender-links), so a number can only ever act on its own company's queue.
 
 /** Atomically claim a pending row for a terminal status; null if already handled. */
-async function claim(approvalId: string, status: "approved" | "rejected") {
+async function claim(orgId: string, approvalId: string, status: "approved" | "rejected") {
   const [claimed] = await db
     .update(approvalQueue)
     .set({ status, reviewedAt: new Date() })
     .where(
       and(
         eq(approvalQueue.id, approvalId),
-        eq(approvalQueue.orgId, ORG_ID),
+        eq(approvalQueue.orgId, orgId),
         eq(approvalQueue.status, "pending"),
       ),
     )
@@ -35,9 +35,10 @@ async function claim(approvalId: string, status: "approved" | "rejected") {
 
 async function approve(row: typeof approvalQueue.$inferSelect): Promise<string> {
   const p = parseInvoiceSendPayload(row);
+  const orgId = row.orgId;
 
   // Claim first so a double-tap can't email twice; roll back if the send fails.
-  const claimed = await claim(row.id, "approved");
+  const claimed = await claim(orgId, row.id, "approved");
   if (!claimed) return `Invoice ${p.invoiceNumber} was already handled.`;
 
   let result: InvoiceSendResult;
@@ -49,7 +50,7 @@ async function approve(row: typeof approvalQueue.$inferSelect): Promise<string> 
       .set({ status: "pending", reviewedAt: null })
       .where(eq(approvalQueue.id, row.id));
     logActivity({
-      orgId: ORG_ID,
+      orgId,
       actor: "ai_whatsapp",
       action: "approval:post_failed",
       entityType: "approval",
@@ -62,7 +63,7 @@ async function approve(row: typeof approvalQueue.$inferSelect): Promise<string> 
   }
 
   logActivity({
-    orgId: ORG_ID,
+    orgId,
     actor: "ai_whatsapp",
     action: "approval:approved",
     entityType: "approval",
@@ -79,14 +80,15 @@ async function approve(row: typeof approvalQueue.$inferSelect): Promise<string> 
 
 async function reject(row: typeof approvalQueue.$inferSelect): Promise<string> {
   const p = parseInvoiceSendPayload(row);
+  const orgId = row.orgId;
 
-  const claimed = await claim(row.id, "rejected");
+  const claimed = await claim(orgId, row.id, "rejected");
   if (!claimed) return `Invoice ${p.invoiceNumber} was already handled.`;
 
   // Void the draft (best-effort — the rejection stands regardless).
   await voidApprovalInvoice(claimed).catch((err) => {
     logActivity({
-      orgId: ORG_ID,
+      orgId,
       actor: "ai_whatsapp",
       action: "approval:void_failed",
       entityType: "approval",
@@ -97,7 +99,7 @@ async function reject(row: typeof approvalQueue.$inferSelect): Promise<string> {
   });
 
   logActivity({
-    orgId: ORG_ID,
+    orgId,
     actor: "ai_whatsapp",
     action: "approval:rejected",
     entityType: "approval",
@@ -111,13 +113,14 @@ async function reject(row: typeof approvalQueue.$inferSelect): Promise<string> {
 
 /** Load a pending invoice_send row, enforcing it was sent to this number. */
 async function loadForSender(
+  orgId: string,
   approvalId: string,
   from: string,
 ): Promise<typeof approvalQueue.$inferSelect | { error: string }> {
   const [row] = await db
     .select()
     .from(approvalQueue)
-    .where(and(eq(approvalQueue.id, approvalId), eq(approvalQueue.orgId, ORG_ID)));
+    .where(and(eq(approvalQueue.id, approvalId), eq(approvalQueue.orgId, orgId)));
 
   if (!row || row.type !== "invoice_send") {
     return { error: "That invoice request is no longer available." };
@@ -141,11 +144,13 @@ async function loadForSender(
  * `inv_reject:<id>`). Returns the reply text to send back on WhatsApp.
  */
 export async function resolveInvoiceApprovalById(args: {
+  /** The sender's org; an approval from any other org is "no longer available". */
+  orgId: string;
   approvalId: string;
   action: "approve" | "reject";
   from: string;
 }): Promise<string> {
-  const loaded = await loadForSender(args.approvalId, args.from);
+  const loaded = await loadForSender(args.orgId, args.approvalId, args.from);
   if ("error" in loaded) return loaded.error;
   return args.action === "approve" ? approve(loaded) : reject(loaded);
 }
@@ -156,6 +161,8 @@ export async function resolveInvoiceApprovalById(args: {
  * lets the message fall through to the normal agent).
  */
 export async function resolvePendingInvoiceByText(args: {
+  /** The sender's org; only its pending invoices are considered. */
+  orgId: string;
   from: string;
   action: "approve" | "reject";
 }): Promise<string | null> {
@@ -164,7 +171,7 @@ export async function resolvePendingInvoiceByText(args: {
     .from(approvalQueue)
     .where(
       and(
-        eq(approvalQueue.orgId, ORG_ID),
+        eq(approvalQueue.orgId, args.orgId),
         eq(approvalQueue.type, "invoice_send"),
         eq(approvalQueue.status, "pending"),
       ),

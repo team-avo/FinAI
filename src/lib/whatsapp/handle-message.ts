@@ -1,23 +1,31 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { aiConversations, aiMessages } from "@/lib/db/schema";
+import { resolvePendingJournalByText } from "@/lib/journals/drafts";
 import { isReadableImage, runWhatsAppAgent, type WhatsAppImage } from "./agent";
 import { downloadMedia, sendTextMessage } from "./client";
 import {
-  isInvoiceSender,
   parseDecisionText,
   resolveInvoiceApprovalById,
   resolvePendingInvoiceByText,
 } from "./invoice-approval";
-import { WHATSAPP_ORG_ID } from "./org";
+import { parseJoinCode } from "./join-code";
+import {
+  hasWrittenInLastDay,
+  type RedeemResult,
+  redeemJoinCode,
+  resolveSender,
+} from "./sender-links";
 import { transcribeAudio } from "./transcribe";
 
 /**
  * Act on one incoming WhatsApp message and reply. The webhook calls this after
  * it has answered Meta, so it can take as long as Claude and Zoho need.
+ *
+ * FinAI's WhatsApp number is shared by every company, so the sender's number
+ * decides whose books a message reaches (whatsapp_links). "JOIN <code>" links a
+ * number; a number that isn't linked gets a short reply and nothing else.
  */
-
-const ORG_ID = WHATSAPP_ORG_ID;
 
 interface WhatsAppMedia {
   id?: string;
@@ -45,6 +53,38 @@ const BILL_PHOTO_PROMPT =
 
 const reply = (to: string, text: string) => sendTextMessage({ to, text });
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://finai-avo.vercel.app";
+
+export function notLinkedText(): string {
+  return [
+    "Hi! This WhatsApp number isn't linked to FinAI, so I can't open any company's books from it.",
+    "If your company uses FinAI, ask an owner to open Settings → Integrations → Connect WhatsApp and send you a join link, then send the JOIN message it fills in.",
+    `To sign your company up, visit ${APP_URL}`,
+  ].join("\n\n");
+}
+
+export function joinReplyText(result: RedeemResult): string {
+  if (result.ok) {
+    const extra = result.canInvoice
+      ? " You can also draft Zoho invoices, add clients and check your bank P&L."
+      : "";
+    const lead = result.relinked
+      ? `✅ This number's access to ${result.orgName} on FinAI is updated.`
+      : `✅ You're connected to ${result.orgName} on FinAI.`;
+    return `${lead} Send me a bill photo to record an expense, or ask about your invoices.${extra}`;
+  }
+  switch (result.reason) {
+    case "expired":
+      return "That join code has expired. Ask for a new one in FinAI under Settings → Integrations → Connect WhatsApp.";
+    case "used":
+      return "That join code has already been used. Each code works once, so ask for a new one in FinAI under Settings → Integrations.";
+    case "linked_elsewhere":
+      return `This number is already linked to ${result.orgName} on FinAI. A number can belong to one company at a time: remove it there in Settings → Integrations first.`;
+    default:
+      return "I don't recognise that join code. Check it, or ask for a new one in FinAI under Settings → Integrations → Connect WhatsApp.";
+  }
+}
+
 export async function handleWhatsAppMessage(message: WhatsAppInbound): Promise<void> {
   try {
     await handle(message);
@@ -63,7 +103,21 @@ export async function handleWhatsAppMessage(message: WhatsAppInbound): Promise<v
 
 async function handle(message: WhatsAppInbound): Promise<void> {
   const { from, type } = message;
-  const canInvoice = isInvoiceSender(from);
+
+  // "JOIN <code>" from any number links it to the code's company.
+  const joinCode = type === "text" ? parseJoinCode(message.text?.body ?? "") : null;
+  if (joinCode) {
+    await reply(from, joinReplyText(await redeemJoinCode(from, joinCode)));
+    return;
+  }
+
+  // Everything else needs a linked number; an unknown one reaches no org or tool.
+  const sender = await resolveSender(from);
+  if (!sender) {
+    if (!(await hasWrittenInLastDay(from, message.id))) await reply(from, notLinkedText());
+    return;
+  }
+  const { orgId, canInvoice } = sender;
 
   // Approve / Reject buttons on an invoice resolve it directly, without the AI.
   if (type === "interactive") {
@@ -75,7 +129,7 @@ async function handle(message: WhatsAppInbound): Promise<void> {
     }
     const action = buttonId.startsWith("inv_approve:") ? "approve" : "reject";
     const approvalId = buttonId.slice(buttonId.indexOf(":") + 1);
-    await reply(from, await resolveInvoiceApprovalById({ approvalId, action, from }));
+    await reply(from, await resolveInvoiceApprovalById({ orgId, approvalId, action, from }));
     return;
   }
 
@@ -125,11 +179,27 @@ async function handle(message: WhatsAppInbound): Promise<void> {
 
   if (!userText.trim()) return;
 
-  // A plain YES / NO answers the sender's pending invoice, if they have one.
+  // A plain YES / NO answers the sender's pending journal entry or invoice, if
+  // they have one.
   if (type === "text" && canInvoice) {
     const decision = parseDecisionText(userText);
     if (decision) {
-      const answer = await resolvePendingInvoiceByText({ from, action: decision });
+      const journalAnswer = await resolvePendingJournalByText({
+        orgId,
+        from,
+        action: decision,
+      });
+      if (journalAnswer) {
+        await reply(from, journalAnswer);
+        // Kept in the chat so FinAI knows later that the entry was posted.
+        const conversationId = await conversationFor(sender, from);
+        await db.insert(aiMessages).values([
+          { conversationId, role: "user", content: userText },
+          { conversationId, role: "assistant", content: journalAnswer },
+        ]);
+        return;
+      }
+      const answer = await resolvePendingInvoiceByText({ orgId, from, action: decision });
       if (answer) {
         await reply(from, answer);
         return;
@@ -137,19 +207,7 @@ async function handle(message: WhatsAppInbound): Promise<void> {
     }
   }
 
-  const [existing] = await db
-    .select()
-    .from(aiConversations)
-    .where(and(eq(aiConversations.orgId, ORG_ID), eq(aiConversations.contactHandle, from)))
-    .limit(1);
-  const conversationId =
-    existing?.id ??
-    (
-      await db
-        .insert(aiConversations)
-        .values({ orgId: ORG_ID, channel: "whatsapp", contactHandle: from })
-        .returning()
-    )[0].id;
+  const conversationId = await conversationFor(sender, from);
 
   // The latest 20 messages, oldest first. A follow-up answer (a GSTIN, an
   // address) only makes sense next to the question that asked for it.
@@ -168,7 +226,9 @@ async function handle(message: WhatsAppInbound): Promise<void> {
   await db.insert(aiMessages).values({ conversationId, role: "user", content: userText });
 
   const answer = await runWhatsAppAgent({
-    orgId: ORG_ID,
+    orgId,
+    orgName: sender.orgName,
+    userId: sender.userId,
     history,
     text: modelText,
     image,
@@ -179,4 +239,27 @@ async function handle(message: WhatsAppInbound): Promise<void> {
 
   await reply(from, answer);
   await db.insert(aiMessages).values({ conversationId, role: "assistant", content: answer });
+}
+
+/** The sender's WhatsApp conversation with their company, started on their first message. */
+async function conversationFor(
+  sender: { orgId: string; userId: string | null },
+  from: string,
+): Promise<string> {
+  const [existing] = await db
+    .select()
+    .from(aiConversations)
+    .where(and(eq(aiConversations.orgId, sender.orgId), eq(aiConversations.contactHandle, from)))
+    .limit(1);
+  if (existing) return existing.id;
+  const [created] = await db
+    .insert(aiConversations)
+    .values({
+      orgId: sender.orgId,
+      channel: "whatsapp",
+      contactHandle: from,
+      userId: sender.userId,
+    })
+    .returning();
+  return created.id;
 }

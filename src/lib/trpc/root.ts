@@ -1,26 +1,27 @@
 import { router } from "./init";
-import { contactsRouter } from "./routers/contacts";
-import { itemsRouter } from "./routers/items";
-import { invoicesRouter } from "./routers/invoices";
-import { expensesRouter } from "./routers/expenses";
-import { reportsRouter } from "./routers/reports";
-import { dashboardRouter } from "./routers/dashboard";
-import { settingsRouter } from "./routers/settings";
-import { paymentsRouter } from "./routers/payments";
-import { dashboardsRouter } from "./routers/dashboards";
-import { aggregateRouter } from "./routers/aggregate";
-import { notificationsRouter } from "./routers/notifications";
-import { approvalsRouter } from "./routers/approvals";
-import { membersRouter } from "./routers/members";
-import { gst2bRouter } from "./routers/gst2b";
-import { moneyCheckRouter } from "./routers/money-check";
-import { bankRouter } from "./routers/bank";
 import { activityRouter } from "./routers/activity";
-import { briefingsRouter } from "./routers/briefings";
-import { zohoRouter } from "./routers/zoho";
 import { adminRouter } from "./routers/admin";
+import { aggregateRouter } from "./routers/aggregate";
+import { approvalsRouter } from "./routers/approvals";
+import { bankRouter } from "./routers/bank";
+import { briefingsRouter } from "./routers/briefings";
+import { contactsRouter } from "./routers/contacts";
+import { dashboardRouter } from "./routers/dashboard";
+import { dashboardsRouter } from "./routers/dashboards";
+import { expensesRouter } from "./routers/expenses";
+import { gst2bRouter } from "./routers/gst2b";
 import { homeRouter } from "./routers/home";
+import { invoicesRouter } from "./routers/invoices";
+import { itemsRouter } from "./routers/items";
+import { membersRouter } from "./routers/members";
+import { moneyCheckRouter } from "./routers/money-check";
+import { notificationsRouter } from "./routers/notifications";
+import { paymentsRouter } from "./routers/payments";
+import { reportsRouter } from "./routers/reports";
+import { settingsRouter } from "./routers/settings";
 import { signupsRouter } from "./routers/signups";
+import { whatsappRouter } from "./routers/whatsapp";
+import { zohoRouter } from "./routers/zoho";
 
 export const appRouter = router({
   contacts: contactsRouter,
@@ -42,6 +43,7 @@ export const appRouter = router({
   activity: activityRouter,
   briefings: briefingsRouter,
   zoho: zohoRouter,
+  whatsapp: whatsappRouter,
   signups: signupsRouter,
   admin: adminRouter,
   home: homeRouter,

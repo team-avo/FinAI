@@ -1,5 +1,6 @@
 import { buildGetBankPnL } from "./bank-pnl";
 import { buildAgentTools, buildRecordExpense } from "./index";
+import { buildJournalTools } from "./journal";
 import { buildCreateZohoClient } from "./zoho-client";
 import { buildDraftZohoInvoice } from "./zoho-invoice";
 
@@ -9,7 +10,7 @@ export interface WhatsAppToolContext {
   whatsappTo?: string;
   /** Resolved app user, if the sender maps to one. */
   userId?: string;
-  /** Whether this sender is allow-listed to create invoices by chat. */
+  /** Whether this sender's number is linked with invoicing (whatsapp_links.canInvoice). */
   canInvoice?: boolean;
 }
 
@@ -21,9 +22,12 @@ export interface WhatsAppToolContext {
  * web tools; the webhook also passes the sender's number so draftZohoInvoice
  * can deliver the PDF + Approve/Reject buttons back.
  *
- * createZohoClient, draftZohoInvoice and getBankPnL are only exposed to
- * allow-listed senders (ctx.canInvoice), so an arbitrary inbound message can
- * never create a client, bill an invoice or read the business's P&L.
+ * createZohoClient, draftZohoInvoice, getBankPnL and the journal tools
+ * (listAccounts, draftJournalEntry, getAccountBalance) are only exposed to
+ * numbers linked with invoicing (ctx.canInvoice), so a teammate linked for
+ * expenses only can never create a client, bill an invoice, read the P&L or
+ * touch the books. Numbers that aren't linked to an org never reach these
+ * tools at all.
  *
  * The web chat's P&L tools (getPnL, getThisMonthPnL, getExpenseBreakdown) read
  * FinAI's own ledger, not the business's books, so WhatsApp leaves them out:
@@ -51,6 +55,12 @@ export function buildAgentToolsWhatsApp(orgId: string, ctx: WhatsAppToolContext 
       orgId,
       whatsappTo: ctx.whatsappTo,
       userId: ctx.userId,
+    }),
+    ...buildJournalTools({
+      orgId,
+      userId: ctx.userId,
+      whatsappTo: ctx.whatsappTo,
+      actor: "ai_whatsapp",
     }),
   };
 }
