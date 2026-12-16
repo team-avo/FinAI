@@ -10,6 +10,16 @@ describe("buildAgentToolsWhatsApp", () => {
     expect(stranger).not.toHaveProperty("getBankPnL");
   });
 
+  it("lets only the team's numbers touch the books with journal entries", () => {
+    const team = buildAgentToolsWhatsApp("advertout", { canInvoice: true });
+    const stranger = buildAgentToolsWhatsApp("advertout", { canInvoice: false });
+
+    for (const name of ["listAccounts", "draftJournalEntry", "getAccountBalance"]) {
+      expect(team).toHaveProperty(name);
+      expect(stranger).not.toHaveProperty(name);
+    }
+  });
+
   it("leaves out the ledger P&L tools, which don't read the business's books", () => {
     for (const tools of [
       buildAgentToolsWhatsApp("advertout", { canInvoice: true }),
