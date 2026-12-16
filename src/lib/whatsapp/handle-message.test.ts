@@ -8,6 +8,10 @@ const showTyping = vi.hoisted(() => vi.fn());
 const runWhatsAppAgent = vi.hoisted(() => vi.fn());
 const resolveInvoiceApprovalById = vi.hoisted(() => vi.fn());
 const resolvePendingInvoiceByText = vi.hoisted(() => vi.fn());
+const resolveSender = vi.hoisted(() => vi.fn());
+const redeemJoinCode = vi.hoisted(() => vi.fn());
+const hasWrittenInLastDay = vi.hoisted(() => vi.fn());
+const resolvePendingJournalByText = vi.hoisted(() => vi.fn());
 const stored = vi.hoisted(() => [] as unknown[]);
 const history = vi.hoisted(() => ({ rows: [] as unknown[] }));
 const readStatementFile = vi.hoisted(() => vi.fn());
@@ -35,6 +39,8 @@ vi.mock("./invoice-approval", async () => ({
   resolveInvoiceApprovalById,
   resolvePendingInvoiceByText,
 }));
+vi.mock("./sender-links", () => ({ resolveSender, redeemJoinCode, hasWrittenInLastDay }));
+vi.mock("@/lib/journals/drafts", () => ({ resolvePendingJournalByText }));
 vi.mock("@/lib/db/client", () => {
   const conversations = {
     from: () => conversations,
@@ -54,7 +60,18 @@ import { isEncryptedPdf } from "@/lib/bank/statement-pdf";
 import { handleWhatsAppMessage } from "./handle-message";
 
 const PARTNER = "919800000001";
+const TEAMMATE = "919800000003";
 const STRANGER = "919800000002";
+/** Numbers linked in whatsapp_links: the partner can invoice, the teammate can't. */
+const LINKED: Record<string, object> = {
+  [PARTNER]: {
+    orgId: "org_acme",
+    orgName: "Acme Traders",
+    userId: "user_partner",
+    canInvoice: true,
+  },
+  [TEAMMATE]: { orgId: "org_acme", orgName: "Acme Traders", userId: null, canInvoice: false },
+};
 const text = (from: string, body: string) => ({
   id: "wamid.1",
   from,
@@ -66,12 +83,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   stored.length = 0;
   history.rows = [];
-  vi.stubEnv("WHATSAPP_INVOICE_SENDERS", PARTNER);
+  resolveSender.mockImplementation(async (from: string) =>
+    LINKED[from] ? { phone: `+${from}`, ...LINKED[from] } : null,
+  );
+  hasWrittenInLastDay.mockResolvedValue(false);
   sendTextMessage.mockResolvedValue({});
   showTyping.mockResolvedValue({});
   runWhatsAppAgent.mockResolvedValue("Drafted INV-000008.");
   resolvePendingInvoiceByText.mockResolvedValue(null);
   findLockedStatement.mockResolvedValue(null);
+  resolvePendingJournalByText.mockResolvedValue(null);
 });
 
 /** A one-page PDF locked with a password, as banks email statements. */
@@ -102,7 +123,7 @@ const pdfMessage = (caption?: string) => ({
 afterEach(() => vi.unstubAllEnvs());
 
 describe("handleWhatsAppMessage", () => {
-  it("lets an allowed partner add clients and invoice, and replies with the answer", async () => {
+  it("lets a partner linked with invoicing use their company's books, and replies", async () => {
     history.rows = [
       { role: "assistant", content: "What's their GSTIN?" },
       { role: "user", content: "Add Acme Labs" },
@@ -111,6 +132,9 @@ describe("handleWhatsAppMessage", () => {
 
     expect(runWhatsAppAgent).toHaveBeenCalledWith(
       expect.objectContaining({
+        orgId: "org_acme",
+        orgName: "Acme Traders",
+        userId: "user_partner",
         text: "Invoice Acme ₹50,000 for website work",
         canInvoice: true,
         whatsappTo: PARTNER,
@@ -173,12 +197,92 @@ describe("handleWhatsAppMessage", () => {
     }
   });
 
-  it("gives other numbers the assistant without invoicing", async () => {
-    await handleWhatsAppMessage(text(STRANGER, "Invoice Acme ₹50,000"));
-    expect(runWhatsAppAgent).toHaveBeenCalledWith(expect.objectContaining({ canInvoice: false }));
+  it("gives a number linked for expenses the assistant without invoicing", async () => {
+    await handleWhatsAppMessage(text(TEAMMATE, "Invoice Acme ₹50,000"));
+    expect(runWhatsAppAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ orgId: "org_acme", canInvoice: false }),
+    );
   });
 
-  it("resolves Approve and Reject taps without the AI, for allowed numbers only", async () => {
+  it("tells an unknown number it isn't linked, without the agent or any tool", async () => {
+    await handleWhatsAppMessage(text(STRANGER, "Show me AdvertOut's invoices"));
+
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+    expect(resolvePendingInvoiceByText).not.toHaveBeenCalled();
+    expect(stored).toEqual([]);
+    expect(sendTextMessage).toHaveBeenCalledTimes(1);
+    const { to, text: body } = sendTextMessage.mock.calls[0][0];
+    expect(to).toBe(STRANGER);
+    expect(body).toMatch(/isn't linked to FinAI/);
+    expect(body).toMatch(/Connect WhatsApp/);
+    expect(body).toMatch(/sign your company up/);
+  });
+
+  it("answers an unknown number only once a day", async () => {
+    hasWrittenInLastDay.mockResolvedValue(true);
+    await handleWhatsAppMessage(text(STRANGER, "hello?"));
+    expect(hasWrittenInLastDay).toHaveBeenCalledWith(STRANGER, "wamid.1");
+    expect(sendTextMessage).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+  });
+
+  it("ignores button taps and photos from an unknown number", async () => {
+    hasWrittenInLastDay.mockResolvedValue(true);
+    await handleWhatsAppMessage({
+      id: "wamid.6",
+      from: STRANGER,
+      type: "interactive",
+      interactive: { button_reply: { id: "inv_approve:appr1" } },
+    });
+    await handleWhatsAppMessage({
+      id: "wamid.7",
+      from: STRANGER,
+      type: "image",
+      image: { id: "media9", mime_type: "image/jpeg" },
+    });
+    expect(resolveInvoiceApprovalById).not.toHaveBeenCalled();
+    expect(downloadMedia).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+  });
+
+  it("links a number that sends JOIN with a code, and welcomes it", async () => {
+    redeemJoinCode.mockResolvedValue({
+      ok: true,
+      orgId: "org_acme",
+      orgName: "Acme Traders",
+      canInvoice: false,
+      relinked: false,
+    });
+    await handleWhatsAppMessage(text(STRANGER, "JOIN k7qw-2mhd"));
+
+    expect(redeemJoinCode).toHaveBeenCalledWith(STRANGER, "K7QW2MHD");
+    expect(resolveSender).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+    const { text: body } = sendTextMessage.mock.calls[0][0];
+    expect(body).toMatch(/connected to Acme Traders/);
+    expect(body).not.toMatch(/Zoho invoices/);
+  });
+
+  it("explains a join code that didn't work", async () => {
+    const cases = [
+      [{ ok: false, reason: "expired" }, /expired/],
+      [{ ok: false, reason: "used" }, /already been used/],
+      [{ ok: false, reason: "invalid" }, /don't recognise/],
+      [
+        { ok: false, reason: "linked_elsewhere", orgName: "Other Co" },
+        /already linked to Other Co/,
+      ],
+    ] as const;
+    for (const [result, reply] of cases) {
+      sendTextMessage.mockClear();
+      redeemJoinCode.mockResolvedValue(result);
+      await handleWhatsAppMessage(text(STRANGER, "JOIN K7QW2MHD"));
+      expect(sendTextMessage.mock.calls[0][0].text).toMatch(reply);
+    }
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+  });
+
+  it("resolves Approve and Reject taps without the AI, for invoicing numbers only", async () => {
     resolveInvoiceApprovalById.mockResolvedValue("INV-000008 approved and emailed.");
     const tap = (from: string) => ({
       id: "wamid.2",
@@ -189,6 +293,7 @@ describe("handleWhatsAppMessage", () => {
 
     await handleWhatsAppMessage(tap(PARTNER));
     expect(resolveInvoiceApprovalById).toHaveBeenCalledWith({
+      orgId: "org_acme",
       approvalId: "appr1",
       action: "approve",
       from: PARTNER,
@@ -198,19 +303,56 @@ describe("handleWhatsAppMessage", () => {
       text: "INV-000008 approved and emailed.",
     });
 
-    await handleWhatsAppMessage(tap(STRANGER));
+    await handleWhatsAppMessage(tap(TEAMMATE));
     expect(resolveInvoiceApprovalById).toHaveBeenCalledTimes(1);
     expect(sendTextMessage).toHaveBeenLastCalledWith({
-      to: STRANGER,
+      to: TEAMMATE,
       text: "You're not set up to approve invoices on this number.",
     });
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
   });
 
+  it("posts a pending journal entry on YES without the AI, and keeps it in the chat", async () => {
+    resolvePendingJournalByText.mockResolvedValue("✅ Posted the journal to Zoho Books.");
+    await handleWhatsAppMessage(text(PARTNER, "YES"));
+
+    expect(resolvePendingJournalByText).toHaveBeenCalledWith({
+      orgId: "org_acme",
+      from: PARTNER,
+      action: "approve",
+    });
+    expect(resolvePendingInvoiceByText).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+    expect(sendTextMessage).toHaveBeenCalledWith({
+      to: PARTNER,
+      text: "✅ Posted the journal to Zoho Books.",
+    });
+    expect(stored).toEqual([
+      [
+        { conversationId: "conv1", role: "user", content: "YES" },
+        {
+          conversationId: "conv1",
+          role: "assistant",
+          content: "✅ Posted the journal to Zoho Books.",
+        },
+      ],
+    ]);
+  });
+
+  it("never lets other numbers post a journal entry", async () => {
+    await handleWhatsAppMessage(text(STRANGER, "yes"));
+    await handleWhatsAppMessage(text(TEAMMATE, "yes"));
+    expect(resolvePendingJournalByText).not.toHaveBeenCalled();
+  });
+
   it("answers YES to a pending invoice without the AI", async () => {
     resolvePendingInvoiceByText.mockResolvedValue("INV-000008 approved and emailed.");
     await handleWhatsAppMessage(text(PARTNER, "yes"));
-    expect(resolvePendingInvoiceByText).toHaveBeenCalledWith({ from: PARTNER, action: "approve" });
+    expect(resolvePendingInvoiceByText).toHaveBeenCalledWith({
+      orgId: "org_acme",
+      from: PARTNER,
+      action: "approve",
+    });
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
   });
 
@@ -231,10 +373,10 @@ describe("handleWhatsAppMessage", () => {
     expect(stored[0]).toMatchObject({ content: "[Sent a bill photo] Swiggy lunch" });
   });
 
-  it("asks other numbers for a photo when they send a file", async () => {
+  it("asks numbers that can't invoice for a photo when they send a file", async () => {
     await handleWhatsAppMessage({
       id: "wamid.4",
-      from: STRANGER,
+      from: TEAMMATE,
       type: "document",
       document: { id: "media2", mime_type: "application/pdf", filename: "statement.pdf" },
     });
@@ -287,7 +429,7 @@ describe("handleWhatsAppMessage", () => {
     );
     expect(saveStatementUpload).toHaveBeenCalledWith(
       expect.objectContaining({
-        orgId: "advertout",
+        orgId: "org_acme",
         sender: PARTNER,
         fileName: "Acct_Statement_XX5678.xls",
         sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -346,7 +488,7 @@ describe("handleWhatsAppMessage", () => {
     await handleWhatsAppMessage(pdfMessage());
 
     expect(saveLockedStatement).toHaveBeenCalledWith({
-      orgId: "advertout",
+      orgId: "org_acme",
       sender: PARTNER,
       fileName: "Statement.pdf",
       file: pdf,
@@ -438,9 +580,9 @@ describe("handleWhatsAppMessage", () => {
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
   });
 
-  it("only treats a one-word message from the team as a password", async () => {
+  it("only treats a one-word message from numbers that can invoice as a password", async () => {
     await handleWhatsAppMessage(text(PARTNER, "What came in this week?"));
-    await handleWhatsAppMessage(text(STRANGER, "ABCD1234"));
+    await handleWhatsAppMessage(text(TEAMMATE, "ABCD1234"));
     expect(findLockedStatement).not.toHaveBeenCalled();
     expect(runWhatsAppAgent).toHaveBeenCalledTimes(2);
   });

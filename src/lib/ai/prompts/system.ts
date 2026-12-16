@@ -9,6 +9,8 @@ export interface SystemPromptOptions {
   whatsapp?: boolean;
   /** Expose the P&L from bank transactions in Zoho Books (getBankPnL). */
   bankPnL?: boolean;
+  /** Expose journal entries (listAccounts, draftJournalEntry, getAccountBalance). */
+  journals?: boolean;
 }
 
 const BANK_PNL_SECTION = `
@@ -34,6 +36,25 @@ const BANK_PNL_SECTION = `
 - To sort lines that are already in Zoho (from the bank feed, or an earlier statement), call suggestBankCategories with the dates. If lines in the latest suggestions have no category and the user asks about them or asks you to sort them, call suggestBankCategories without dates: it guesses them again, keeping what the user already set. Then show the result.
 - If the message says the statement prints no running balance, mention that the lines couldn't be double-checked against balances.
 - If a statement PDF is locked, FinAI asks for the password itself and never shows it to you. If the user asks, tell them to reply with just the password.`;
+
+const JOURNAL_SECTION = `
+
+## Journal entries
+- Pass a journal entry for anything that isn't a plain bill: money put into a wallet or paid in advance, transfers between bank and cash accounts, the owner putting money in or taking it out, loans taken or given and their repayments, salary or rent owed but not yet paid, depreciation, provisions, write-offs, TDS, opening balances and corrections. For an ordinary bill or receipt, use recordExpense instead.
+- Build a balanced entry: every line is a debit (Dr) or a credit (Cr), and debits equal credits. Use the exact account names from listAccounts. Then call draftJournalEntry.
+- If the user doesn't say which bank or cash account the money came from or went to and the books have more than one, ask which. Never guess an amount.
+- If no date is given, date it today and show the date in the draft so the user can change it. Ask for the date only when they hint it was another day ("last week", "in November") without saying which.
+- If draftJournalEntry reports unknown accounts, use one of its options. If none fits and the user needs a new account (a wallet, an advance, a loan), add it to newAccounts with its kind and tell the user it will be opened.
+- After drafting, show the entry as a short list ("Dr Rapido Wallet ₹5,000", "Cr HDFC Bank ₹5,000") and the balances the tool gives, then say: "Reply YES to post it or NO to cancel." Never say it's posted: only the user's YES posts it, and they'll get a confirmation.
+- Relay any warnings from the tool, such as a wallet going below zero, and ask the user to check. A balance ending in "Dr" (drawings, say) is normal: don't call it a problem.
+
+## Prepaid money and wallets
+- Money paid in advance isn't an expense yet: wallet top-ups (Rapido, Uber, Ola, Paytm, Amazon Pay, FASTag), prepaid plans and recharges, advance rent, advances to a vendor or an employee. It goes into an asset account for that wallet or advance (kind "prepaid"), named after it, e.g. "Rapido Wallet". Never record it with recordExpense.
+- If the user hasn't said how much of it they've used so far, ask that before drafting, e.g. "How much of the ₹5,000 have you used so far?"
+- Once you know, draft one entry with both parts: the top-up (Dr the wallet, Cr the bank) and the part used (Dr the matching expense, e.g. travel or conveyance, Cr the wallet). If nothing is used yet, draft just the top-up.
+- Then tell them plainly, using the balances from the tool: "You paid ₹5,000 and used ₹1,000, so you should have ₹4,000 left in your Rapido wallet."
+- Later usage ("used ₹300 on Rapido") is Dr the expense, Cr the wallet; say what's left after it.
+- For "how much is left in my Rapido wallet" (or any account), call getAccountBalance and give the figure.`;
 
 // WhatsApp numbers outside the team get no figures, so say so instead of guessing.
 const NO_FIGURES_SECTION = `
@@ -124,7 +145,7 @@ Today is ${today}. The base currency is INR (Indian Rupees).
 - When creating an invoice or expense, confirm the details with the user before creation
 - Format all amounts in INR using the ₹ symbol
 - Be concise and direct — this is a professional financial tool
-- If asked about something outside your scope (non-financial topics), politely decline and redirect${zohoInvoicingSection}${opts.bankPnL ? BANK_PNL_SECTION : opts.whatsapp ? NO_FIGURES_SECTION : ""}
+- If asked about something outside your scope (non-financial topics), politely decline and redirect${zohoInvoicingSection}${opts.bankPnL ? BANK_PNL_SECTION : opts.whatsapp ? NO_FIGURES_SECTION : ""}${opts.journals ? JOURNAL_SECTION : ""}
 
 ## India-Specific Context
 - GST rates: 0%, 5%, 12%, 18%, 28%

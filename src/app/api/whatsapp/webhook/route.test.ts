@@ -54,6 +54,23 @@ describe("POST /api/whatsapp/webhook", () => {
     expect(handleWhatsAppMessage).toHaveBeenCalledWith(message);
   });
 
+  it("hands over messages from any number: linking and routing happen in the handler", async () => {
+    // A number that isn't linked yet must still reach the handler, which links
+    // it on "JOIN <code>" or sends the one "not linked" reply. The claim row is
+    // what the handler counts to answer an unknown number only once a day.
+    const join = {
+      id: "wamid.join",
+      from: "447700900123",
+      type: "text",
+      text: { body: "JOIN K7QW2MHD" },
+    };
+    expect((await post(payload(join))).status).toBe(200);
+    expect(claimed.has("wamid.join")).toBe(true);
+
+    await scheduled[0]();
+    expect(handleWhatsAppMessage).toHaveBeenCalledWith(join);
+  });
+
   it("acts on a message Meta delivers twice only once", async () => {
     await post(payload(message));
     const again = await post(payload(message));
