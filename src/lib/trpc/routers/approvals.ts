@@ -7,6 +7,7 @@ import {
   voidApprovalInvoice,
 } from "@/lib/approvals/execute";
 import { resolveInvoiceEdit } from "@/lib/approvals/invoice-edit";
+import { APPROVALS_PAGE_TYPES } from "@/lib/approvals/page-types";
 import { isAlreadySent } from "@/lib/approvals/send-invoice";
 import { db } from "@/lib/db/client";
 import { approvalQueue } from "@/lib/db/schema";
@@ -27,9 +28,6 @@ import { logActivity } from "./activity";
 // Execution lives in @/lib/approvals/execute so the WhatsApp approval resolver
 // and this router act on a queued item identically. The approve mutation only
 // claims rows whose orgId matches ctx.orgId, keeping org consistent.
-
-/** The approval types the Approvals page shows and counts. */
-const APPROVALS_PAGE_TYPES = ["invoice_send", "bill_record", "journal_entry"] as const;
 
 export const approvalsRouter = router({
   list: protectedProcedure
