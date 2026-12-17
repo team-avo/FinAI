@@ -1,4 +1,5 @@
 import { and, asc, count, eq, gte, inArray, sql } from "drizzle-orm";
+import { APPROVALS_PAGE_TYPES } from "@/lib/approvals/page-types";
 import { db } from "@/lib/db/client";
 import {
   aiConversations,
@@ -66,7 +67,13 @@ export const homeRouter = router({
         db
           .select({ n: count() })
           .from(approvalQueue)
-          .where(and(eq(approvalQueue.orgId, ctx.orgId), eq(approvalQueue.status, "pending"))),
+          .where(
+            and(
+              eq(approvalQueue.orgId, ctx.orgId),
+              inArray(approvalQueue.type, APPROVALS_PAGE_TYPES),
+              eq(approvalQueue.status, "pending"),
+            ),
+          ),
         db
           .select({ n: count() })
           .from(approvalQueue)

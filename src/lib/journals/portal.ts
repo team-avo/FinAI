@@ -17,7 +17,7 @@ import {
   showsBalance,
 } from "./accounts";
 import { JOURNAL_YES_WINDOW_MS, journalPayload } from "./drafts";
-import { finaiLedger, zohoLedger } from "./ledger";
+import { finaiLedger, ledgerForOrg, zohoLedger } from "./ledger";
 
 export interface JournalRow {
   id: string;
@@ -322,4 +322,43 @@ export async function journalBalances(
   return results
     .filter((r): r is PromiseFulfilledResult<AccountBalance> => r.status === "fulfilled")
     .map((r) => r.value);
+}
+
+// ─── The New journal form ────────────────────────────────────────────────────
+
+export interface JournalAccountOption {
+  name: string;
+  code: string | null;
+  group: AccountGroup;
+  isCashOrBank: boolean;
+}
+
+const GROUP_ORDER: AccountGroup[] = ["asset", "liability", "equity", "income", "expense"];
+
+/** The chart of accounts for the picker: assets first, then A to Z in each group. */
+export function sortAccounts(accounts: LedgerAccount[]): JournalAccountOption[] {
+  return accounts
+    .map((a) => ({
+      name: a.name,
+      code: a.code ?? null,
+      group: a.group,
+      isCashOrBank: Boolean(a.isCashOrBank),
+    }))
+    .sort(
+      (x, y) =>
+        GROUP_ORDER.indexOf(x.group) - GROUP_ORDER.indexOf(y.group) ||
+        x.name.localeCompare(y.name, "en", { sensitivity: "base" }),
+    );
+}
+
+/**
+ * The accounts a new journal can use, from the same books the draft will be
+ * checked and posted against (Zoho Books when connected, else FinAI's ledger).
+ */
+export async function journalAccounts(
+  userId: string | null,
+  orgId: string,
+): Promise<{ postsTo: string; accounts: JournalAccountOption[] }> {
+  const ledger = await ledgerForOrg(orgId, userId);
+  return { postsTo: ledger.label, accounts: sortAccounts(await ledger.listAccounts()) };
 }

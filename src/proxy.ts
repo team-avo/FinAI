@@ -68,6 +68,7 @@ const PORTAL_PAGES = new Set([
   "/reports",
   "/activity",
   "/journals",
+  "/journals/new",
   "/bank",
 ]);
 // /admin is the FinAI team's portal; its pages check super-admin access

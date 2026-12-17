@@ -138,7 +138,7 @@ describe.skipIf(!process.env.DATABASE_URL)("journal entries in FinAI's own books
       { account: "Rapido Wallet", before: "₹4,000.00", after: "−₹500.00" },
     ]);
     expect(drafted.warnings).toEqual([
-      "Rapido Wallet would go below zero (−₹500.00): more would come out of it than is in it. An amount may be off, or an earlier entry missing. Check with the user.",
+      "Rapido Wallet would go below zero (−₹500.00): more would come out of it than is in it. An amount may be off, or an earlier entry missing.",
     ]);
   });
 

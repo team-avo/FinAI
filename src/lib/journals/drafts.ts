@@ -285,7 +285,7 @@ export async function draftJournal(
     )
     .map(
       (c) =>
-        `${c.account} would go below zero (${showBalance(c.group, c.after ?? 0)}): more would come out of it than is in it. An amount may be off, or an earlier entry missing. Check with the user.`,
+        `${c.account} would go below zero (${showBalance(c.group, c.after ?? 0)}): more would come out of it than is in it. An amount may be off, or an earlier entry missing.`,
     );
 
   const requestedBy = ctx.whatsappTo ? normalizePhone(ctx.whatsappTo) : null;
@@ -352,7 +352,7 @@ export async function draftJournal(
     })),
     newAccounts: [...new Set(lines.filter((l) => l.newKind).map((l) => l.accountName))],
     warnings,
-    next: "Show the user the entry as a short list and the balances, then ask them to reply YES to post it or NO to cancel. It is NOT posted until they reply YES.",
+    next: "Show the user the entry as a short list and the balances, and check any warnings with them, then ask them to reply YES to post it or NO to cancel. It is NOT posted until they reply YES.",
   };
 }
 

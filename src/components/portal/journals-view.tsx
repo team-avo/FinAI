@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ChevronDown, ChevronRight, Clock, Sparkles, Wallet } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Clock, Plus, Sparkles, Wallet } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import type { JournalRow, PendingJournal } from "@/lib/journals/portal";
 import { downloadCsv } from "@/lib/portal/csv";
@@ -18,6 +18,7 @@ import {
   Page,
   PageHeader,
   PageSkeleton,
+  PrimaryLink,
   plural,
   SearchBox,
   Segmented,
@@ -91,7 +92,15 @@ export function JournalsView() {
             ? "Manual journal entries in Zoho Books, including the ones FinAI posted after you said yes on WhatsApp."
             : "Journal entries in FinAI’s books, including the ones FinAI posted after you said yes on WhatsApp."
         }
-        actions={<ExportButton onClick={exportCsv} disabled={shown.length === 0} />}
+        actions={
+          <>
+            <ExportButton onClick={exportCsv} disabled={shown.length === 0} />
+            <PrimaryLink href="/journals/new">
+              <Plus className="h-3.5 w-3.5" />
+              New journal
+            </PrimaryLink>
+          </>
+        }
       />
 
       <section
@@ -166,7 +175,8 @@ export function JournalsView() {
             <EmptyState
               icon={BookOpen}
               title="No journal entries yet"
-              body="Tell FinAI on WhatsApp, e.g. “Paid ₹275 for Uber rides from the Uber wallet”. It drafts the entry, shows you the balances, and posts it when you reply YES."
+              body="Write one here, or tell FinAI on WhatsApp, e.g. “Paid ₹275 for Uber rides from the Uber wallet”. Either way you see the entry and the balances before it’s posted."
+              action={<PrimaryLink href="/journals/new">New journal</PrimaryLink>}
             />
           ) : shown.length === 0 ? (
             <p className="py-10 text-center text-[13px] text-fg-muted">No journals match.</p>
