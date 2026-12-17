@@ -428,6 +428,25 @@ export async function postJournalApproval(
   };
 }
 
+/**
+ * Keep the posted journal's id on its approval, so the portal's Journals page
+ * can tell which entries FinAI posted.
+ */
+export async function markJournalPosted(
+  row: typeof approvalQueue.$inferSelect,
+  posted: Pick<PostedJournal, "id" | "number">,
+): Promise<void> {
+  await db
+    .update(approvalQueue)
+    .set({
+      payload: {
+        ...(row.payload as object),
+        posted: { id: posted.id, number: posted.number },
+      },
+    })
+    .where(eq(approvalQueue.id, row.id));
+}
+
 /** The reply after posting, e.g. "✅ Posted to Zoho Books … Rapido Wallet now has ₹4,000." */
 export function describePosted(j: PostedJournal): string {
   const what = j.number ? `journal ${j.number}` : "the journal";
@@ -453,15 +472,7 @@ async function approve(row: typeof approvalQueue.$inferSelect, actor: string): P
 
   try {
     const posted = await postJournalApproval(claimed);
-    await db
-      .update(approvalQueue)
-      .set({
-        payload: {
-          ...(claimed.payload as object),
-          posted: { id: posted.id, number: posted.number },
-        },
-      })
-      .where(eq(approvalQueue.id, row.id));
+    await markJournalPosted(claimed, posted);
     logActivity({
       orgId: row.orgId,
       actor,

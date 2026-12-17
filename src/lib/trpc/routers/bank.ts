@@ -1,12 +1,29 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { bankAccounts } from "@/lib/db/schema";
+import { z } from "zod";
+import { BANK_PAGE_PERIODS, bankOverview, syncBank } from "@/lib/bank/portal";
 import { router, protectedProcedure } from "../init";
 import { getBankProvider } from "@/lib/bank/provider";
 import { forecastCash } from "@/lib/accounting/reports/cash-forecast";
 import { logActivity } from "./activity";
 
 export const bankRouter = router({
+  /** The portal's Bank page, from FinAI's copy of the bank data. */
+  overview: protectedProcedure
+    .input(
+      z.object({
+        period: z.enum(BANK_PAGE_PERIODS).default("this_month"),
+        accountId: z.string().max(64).nullish(),
+      }),
+    )
+    .query(({ ctx, input }) => bankOverview(ctx.userId, ctx.orgId, input.period, input.accountId)),
+
+  /** Bring FinAI's copy of the bank transactions up to date from Zoho Books. */
+  sync: protectedProcedure
+    .input(z.object({ period: z.enum(BANK_PAGE_PERIODS).default("this_month") }))
+    .mutation(({ ctx, input }) => syncBank(ctx.userId, ctx.orgId, input.period)),
+
   status: protectedProcedure.query(async ({ ctx }) => {
     const [acct] = await db
       .select()

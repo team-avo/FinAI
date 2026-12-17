@@ -61,6 +61,40 @@ function mapInvStatus(s: string): InvoiceRecord["status"] {
   return "sent";
 }
 
+/** One of FinAI's own invoices, in the portal's shape. */
+export function dbInvoiceRecord(
+  row: typeof invoicesTable.$inferSelect,
+  now: Date = new Date(),
+): InvoiceRecord {
+  const total = parseFloat(row.total);
+  const status = mapInvStatus(row.status);
+  // Drafts aren't sent yet and cancelled invoices are void: nothing owed or paid.
+  const open = status !== "draft" && status !== "void";
+  const paid = open ? parseFloat(row.amountPaid) : 0;
+  const due = open ? parseFloat(row.amountDue) : 0;
+  const dueDate = row.dueDate ?? row.issueDate;
+  const daysOverdue =
+    due > 0 && dueDate < now ? Math.floor((now.getTime() - dueDate.getTime()) / 86_400_000) : 0;
+  return {
+    id: row.id,
+    number: row.number,
+    customerId: row.contactId ?? `cust-${row.id.slice(-8)}`,
+    customerName: row.contactName,
+    issueDate: fmt(row.issueDate),
+    dueDate: fmt(dueDate),
+    status,
+    total,
+    amountPaid: paid,
+    amountDue: due,
+    daysOverdue,
+    gstTreatment: row.isInterstate ? "inter" : "intra",
+    cgst: parseFloat(row.cgstAmount),
+    sgst: parseFloat(row.sgstAmount),
+    igst: parseFloat(row.igstAmount),
+    lines: [],
+  };
+}
+
 export async function buildDbAggregate(
   orgId: string,
   now: Date = new Date(),
@@ -117,35 +151,7 @@ export async function buildDbAggregate(
   ]);
 
   // ── Transform invoices ───────────────────────────────────────────────────
-  const invoices: InvoiceRecord[] = invoiceRows.map((row) => {
-    const total = parseFloat(row.total);
-    const status = mapInvStatus(row.status);
-    // Drafts aren't sent yet and cancelled invoices are void: nothing owed or paid.
-    const open = status !== "draft" && status !== "void";
-    const paid = open ? parseFloat(row.amountPaid) : 0;
-    const due = open ? parseFloat(row.amountDue) : 0;
-    const dueDate = row.dueDate ?? row.issueDate;
-    const daysOverdue =
-      due > 0 && dueDate < now ? Math.floor((now.getTime() - dueDate.getTime()) / 86_400_000) : 0;
-    return {
-      id: row.id,
-      number: row.number,
-      customerId: row.contactId ?? `cust-${row.id.slice(-8)}`,
-      customerName: row.contactName,
-      issueDate: fmt(row.issueDate),
-      dueDate: fmt(dueDate),
-      status,
-      total,
-      amountPaid: paid,
-      amountDue: due,
-      daysOverdue,
-      gstTreatment: row.isInterstate ? "inter" : "intra",
-      cgst: parseFloat(row.cgstAmount),
-      sgst: parseFloat(row.sgstAmount),
-      igst: parseFloat(row.igstAmount),
-      lines: [],
-    };
-  });
+  const invoices: InvoiceRecord[] = invoiceRows.map((row) => dbInvoiceRecord(row, now));
 
   // ── Transform expenses ───────────────────────────────────────────────────
   const expenses: ExpenseRecord[] = expenseRows.map((row) => ({

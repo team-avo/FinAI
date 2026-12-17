@@ -2,9 +2,11 @@
 
 import {
   BarChart3,
+  BookOpen,
   ClipboardCheck,
   FileText,
   House,
+  Landmark,
   type LucideIcon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -46,6 +48,13 @@ const SECTIONS: { title: string | null; items: NavItem[] }[] = [
   {
     title: "Purchases",
     items: [{ href: "/expenses", icon: Receipt, label: "Bills & expenses" }],
+  },
+  {
+    title: "Books",
+    items: [
+      { href: "/bank", icon: Landmark, label: "Bank" },
+      { href: "/journals", icon: BookOpen, label: "Journals" },
+    ],
   },
   {
     title: "Insights",

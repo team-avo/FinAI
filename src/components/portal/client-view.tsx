@@ -13,6 +13,7 @@ import {
   nameKey,
 } from "@/lib/portal/statements";
 import { AgingBars } from "./aging";
+import { invoiceHref } from "./invoice-view";
 import {
   Card,
   DataTable,
@@ -180,7 +181,14 @@ export function ClientView({ id }: { id: string }) {
               <tbody>
                 {invoices.map((i) => (
                   <tr key={i.id} className="hover:bg-bg-subtle/50">
-                    <Td mono>{i.number}</Td>
+                    <Td mono>
+                      <Link
+                        href={invoiceHref(i.id)}
+                        className="font-semibold text-fg underline-offset-2 hover:text-brand hover:underline"
+                      >
+                        {i.number}
+                      </Link>
+                    </Td>
                     <Td className="text-fg-muted">
                       {fmtDate(i.issueDate)}
                       <span className="block text-[11.5px] text-fg-subtle">

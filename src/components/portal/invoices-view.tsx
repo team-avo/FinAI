@@ -7,6 +7,7 @@ import type { InvoiceRecord } from "@/lib/dashboard/types";
 import { downloadCsv } from "@/lib/portal/csv";
 import { fyLabel, isBilled, isoDay, periodRange } from "@/lib/portal/statements";
 import { clientHref } from "./clients-view";
+import { invoiceHref } from "./invoice-view";
 import {
   Card,
   DataTable,
@@ -215,7 +216,14 @@ export function InvoicesView() {
               <tbody>
                 {shown.slice(0, limit).map((i) => (
                   <tr key={i.id} className="hover:bg-bg-subtle/50">
-                    <Td mono>{i.number}</Td>
+                    <Td mono>
+                      <Link
+                        href={invoiceHref(i.id)}
+                        className="font-semibold text-fg underline-offset-2 hover:text-brand hover:underline"
+                      >
+                        {i.number}
+                      </Link>
+                    </Td>
                     <Td>
                       <Link
                         href={clientHref(i.customerId)}

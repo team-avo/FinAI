@@ -35,6 +35,7 @@ const TYPE_LABELS: Record<string, string> = {
   receipt_categorize: "Receipt categorisation",
   invoice_send: "Invoice send",
   bill_record: "Vendor invoice (email)",
+  journal_entry: "Journal entry",
   expense_record: "Expense record",
   large_categorize: "Large expense",
 };
@@ -116,6 +117,9 @@ function PayloadSummary({
   if (type === "bill_record") {
     return <BillRecordSummary id={id} payload={payload} pending={pending} />;
   }
+  if (type === "journal_entry") {
+    return <JournalEntrySummary payload={payload} />;
+  }
   if (type === "receipt_categorize") {
     const vendor = payload.vendorName as string | undefined;
     const raw = payload.rawText as string | undefined;
@@ -140,6 +144,42 @@ function PayloadSummary({
     <pre className="text-[11px] text-fg-muted mt-1 bg-bg-elevated rounded p-1.5 overflow-x-auto max-h-20">
       {JSON.stringify(payload, null, 2)}
     </pre>
+  );
+}
+
+/** A journal entry FinAI drafted on WhatsApp, waiting for a YES there or an approval here. */
+function JournalEntrySummary({ payload }: { payload: Record<string, unknown> }) {
+  const lines =
+    (payload.lines as
+      | { accountName?: string; accountId?: string | null; debit?: number; credit?: number }[]
+      | undefined) ?? [];
+  const posted = payload.posted as { number?: string } | undefined;
+  const postsTo = payload.ledger === "finai" ? "FinAI's books" : "Zoho Books";
+  return (
+    <div className="text-[12px] text-fg-muted mt-1 space-y-0.5">
+      {typeof payload.narration === "string" && (
+        <p className="text-fg font-medium">{payload.narration}</p>
+      )}
+      {typeof payload.date === "string" && <p>Date: {payload.date}</p>}
+      <ul className="mt-1 space-y-0.5 font-mono text-[11.5px]">
+        {lines.map((l, i) => (
+          <li key={i} className="flex justify-between gap-4">
+            <span>
+              {(l.debit ?? 0) > 0 ? "Dr" : "Cr"} {l.accountName}
+              {!l.accountId && <span className="opacity-70"> (new account)</span>}
+            </span>
+            <span className="tabular-nums text-fg">
+              {formatINR((l.debit ?? 0) > 0 ? (l.debit ?? 0) : (l.credit ?? 0))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="opacity-70">
+        {posted
+          ? `Posted to ${postsTo}${posted.number ? ` as journal ${posted.number}` : ""}.`
+          : `Approving posts it to ${postsTo}.`}
+      </p>
+    </div>
   );
 }
 
@@ -508,7 +548,22 @@ export default function ApprovalsPage() {
   };
   const approve = trpc.approvals.approve.useMutation({
     onMutate: () => setActionError(null),
-    onSuccess: ({ posted }) => {
+    onSuccess: ({ posted, type }) => {
+      if (type === "journal_entry" && posted) {
+        const j = posted as {
+          postsTo?: string;
+          number?: string;
+          balances?: { account: string; balance: number }[];
+        };
+        const balances = (j.balances ?? [])
+          .map((b) => `${b.account} now has ${formatINR(b.balance)}.`)
+          .join(" ");
+        toast.success(
+          `Posted ${j.number ? `journal ${j.number}` : "the journal"} to ${j.postsTo ?? "your books"}. ${balances}`.trim(),
+          { duration: 8_000 },
+        );
+        return;
+      }
       const sent = posted as { alreadySent?: boolean; invoiceNumber?: string } | null;
       if (sent?.alreadySent) {
         toast.info(

@@ -12,6 +12,11 @@ import { createElement } from "react";
 import type { ReactElement } from "react";
 import type { DocumentProps } from "@react-pdf/renderer";
 import { InvoicePDF } from "@/lib/pdf/invoice-template";
+import { dbInvoiceRecord } from "@/lib/db/aggregate";
+import { dbInvoiceDetail, type InvoiceDetail, zohoInvoiceDetail } from "@/lib/portal/invoice-detail";
+import { toInvoiceRecord } from "@/lib/zoho/aggregator";
+import { booksConnection, isZohoNotFound } from "@/lib/zoho/books-connection";
+import { getZohoInvoice } from "@/lib/zoho/invoices";
 
 const invoiceLineInput = z.object({
   itemId: z.string().optional(),
@@ -23,6 +28,40 @@ const invoiceLineInput = z.object({
 });
 
 export const invoicesRouter = router({
+  /**
+   * One invoice for the portal's invoice page, from the same books as the
+   * Invoices list: Zoho Books when connected, else FinAI's own records. Null
+   * when the business has no such invoice.
+   */
+  view: protectedProcedure
+    .input(z.object({ id: z.string().min(1).max(64) }))
+    .query(async ({ ctx, input }): Promise<InvoiceDetail | null> => {
+      const conn = await booksConnection(ctx.userId, ctx.orgId);
+      if (conn) {
+        // Zoho invoice ids are digits; anything else can't be one of theirs.
+        if (!/^\d+$/.test(input.id)) return null;
+        try {
+          const z = await getZohoInvoice(conn, input.id);
+          return zohoInvoiceDetail(z, toInvoiceRecord(z));
+        } catch (err) {
+          if (isZohoNotFound(err)) return null;
+          throw err;
+        }
+      }
+      const [row] = await db
+        .select()
+        .from(invoices)
+        .where(and(eq(invoices.id, input.id), eq(invoices.orgId, ctx.orgId)))
+        .limit(1);
+      if (!row) return null;
+      const lines = await db
+        .select()
+        .from(invoiceLines)
+        .where(eq(invoiceLines.invoiceId, row.id))
+        .orderBy(asc(invoiceLines.sortOrder));
+      return dbInvoiceDetail(row, lines, dbInvoiceRecord(row));
+    }),
+
   list: protectedProcedure
     .input(
       z.object({

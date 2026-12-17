@@ -26,6 +26,7 @@ import { useMemo } from "react";
 import { ActivityItem, useActivity } from "@/components/portal/activity-view";
 import { AgingBars } from "@/components/portal/aging";
 import { clientHref } from "@/components/portal/clients-view";
+import { invoiceHref } from "@/components/portal/invoice-view";
 import { ChartLegend, SalesChart } from "@/components/portal/sales-chart";
 import {
   Card,
@@ -569,12 +570,14 @@ function BooksDetail({
             <ul className="divide-y divide-border/70">
               {d.recentInvoices.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13.5px] text-fg">{i.customerName}</span>
+                  <Link href={invoiceHref(i.id)} className="group min-w-0">
+                    <span className="block truncate text-[13.5px] text-fg group-hover:text-brand">
+                      {i.customerName}
+                    </span>
                     <span className="block font-mono text-[11.5px] text-fg-subtle">
                       {i.number} · {fmtDate(i.issueDate)}
                     </span>
-                  </span>
+                  </Link>
                   <span className="flex shrink-0 flex-col items-end gap-1">
                     <span className="text-[13px] font-semibold tabular-nums text-fg">
                       {inr(i.total)}
