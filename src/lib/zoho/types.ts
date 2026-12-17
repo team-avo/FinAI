@@ -39,11 +39,33 @@ export interface ZohoInvoice {
   /** Total before tax. */
   sub_total?: number;
   line_items?: {
+    line_item_id?: string;
     name?: string;
     description?: string;
     rate?: number;
     quantity?: number;
+    unit?: string;
     tax_id?: string;
+    // Only on a single invoice (GET /invoices/:id), not in the list:
+    hsn_or_sac?: string;
+    tax_name?: string;
+    tax_percentage?: number;
+    /** Line amount before tax, after any discount. */
+    item_total?: number;
+  }[];
+  // Only on a single invoice (GET /invoices/:id), not in the list:
+  /** Tax totals as Zoho words them, e.g. "CGST9 (9%)". */
+  taxes?: { tax_name?: string; tax_amount?: number }[];
+  notes?: string;
+  terms?: string;
+  /** The client's GSTIN. */
+  gst_no?: string;
+  payments?: {
+    payment_id?: string;
+    date?: string;
+    amount?: number;
+    payment_mode?: string;
+    reference_number?: string;
   }[];
 }
 

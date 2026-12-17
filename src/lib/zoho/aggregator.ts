@@ -78,7 +78,7 @@ function mapInvStatus(s: string): InvoiceRecord["status"] {
 // ─────────────────────────────────────────────────────────────────────────────
 // Transformers
 // ─────────────────────────────────────────────────────────────────────────────
-function toInvoiceRecord(z: ZohoInvoice): InvoiceRecord {
+export function toInvoiceRecord(z: ZohoInvoice): InvoiceRecord {
   const total = Number(z.total ?? 0);
   const status = mapInvStatus(z.status);
   // A draft hasn't been sent and a void invoice is cancelled: neither is owed

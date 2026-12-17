@@ -48,7 +48,7 @@ export function proxy(req: NextRequest) {
 
   // Only the customer portal's pages are open: Home, Approvals, Settings and
   // the read-only views of the books (clients, invoices, payments, bills,
-  // reports, FinAI's activity). The marketing root and the older feature pages
+  // bank, journals, reports, FinAI's activity). The marketing root and the older feature pages
   // (new-invoice forms, contacts, items…) bounce to the dashboard. API routes
   // (/api/*) are never redirected — they're the app's data plane (tRPC, the
   // invoice-PDF route, Zoho connect/callback, etc.).
@@ -67,15 +67,21 @@ const PORTAL_PAGES = new Set([
   "/expenses",
   "/reports",
   "/activity",
+  "/journals",
+  "/bank",
 ]);
 // /admin is the FinAI team's portal; its pages check super-admin access
 // themselves and show everyone else a 404.
 const PORTAL_SECTIONS = ["/approvals", "/settings", "/clients", "/admin"];
 
+// One invoice (/invoices/123), but not the older new-invoice form.
+const INVOICE_PAGE = /^\/invoices\/(?!new$)[^/]+$/;
+
 export function isPortalPage(pathname: string): boolean {
   return (
     PORTAL_PAGES.has(pathname) ||
-    PORTAL_SECTIONS.some((s) => pathname === s || pathname.startsWith(`${s}/`))
+    PORTAL_SECTIONS.some((s) => pathname === s || pathname.startsWith(`${s}/`)) ||
+    INVOICE_PAGE.test(pathname)
   );
 }
 

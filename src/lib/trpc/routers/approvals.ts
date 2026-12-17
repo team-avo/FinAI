@@ -10,6 +10,7 @@ import { resolveInvoiceEdit } from "@/lib/approvals/invoice-edit";
 import { isAlreadySent } from "@/lib/approvals/send-invoice";
 import { db } from "@/lib/db/client";
 import { approvalQueue } from "@/lib/db/schema";
+import { markJournalPosted, type PostedJournal } from "@/lib/journals/drafts";
 import { getFreshConnection } from "@/lib/zoho/auth";
 import { chooseGstTax } from "@/lib/zoho/gst";
 import {
@@ -28,7 +29,7 @@ import { logActivity } from "./activity";
 // claims rows whose orgId matches ctx.orgId, keeping org consistent.
 
 /** The approval types the Approvals page shows and counts. */
-const APPROVALS_PAGE_TYPES = ["invoice_send", "bill_record"] as const;
+const APPROVALS_PAGE_TYPES = ["invoice_send", "bill_record", "journal_entry"] as const;
 
 export const approvalsRouter = router({
   list: protectedProcedure
@@ -41,8 +42,8 @@ export const approvalsRouter = router({
         .optional(),
     )
     .query(async ({ ctx, input }) => {
-      // V1-only: the Approvals surface shows invoice drafts and vendor invoices
-      // forwarded by email. Legacy approval types (receipt_categorize /
+      // V1-only: the Approvals surface shows invoice drafts, vendor invoices
+      // forwarded by email and journal entries drafted on WhatsApp. Legacy approval types (receipt_categorize /
       // expense_record / large_categorize) are never surfaced here.
       const conditions = [
         eq(approvalQueue.orgId, ctx.orgId),
@@ -137,6 +138,13 @@ export const approvalsRouter = router({
       let posted: unknown = null;
       try {
         posted = await executeApproval(claimed);
+        if (claimed.type === "journal_entry" && posted) {
+          // Approved here rather than with a YES on WhatsApp: note the journal's
+          // id all the same, so the Journals page marks it as FinAI's.
+          await markJournalPosted(claimed, posted as PostedJournal).catch((err) =>
+            console.error("[approvals] couldn't note the posted journal:", err),
+          );
+        }
       } catch (err) {
         // Posting failed — roll the claim back to "pending" so it stays
         // actionable and the invariant "approved ⇒ posted" holds.

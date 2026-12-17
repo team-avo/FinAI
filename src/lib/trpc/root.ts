@@ -14,6 +14,7 @@ import { gst2bRouter } from "./routers/gst2b";
 import { homeRouter } from "./routers/home";
 import { invoicesRouter } from "./routers/invoices";
 import { itemsRouter } from "./routers/items";
+import { journalsRouter } from "./routers/journals";
 import { membersRouter } from "./routers/members";
 import { moneyCheckRouter } from "./routers/money-check";
 import { notificationsRouter } from "./routers/notifications";
@@ -37,6 +38,7 @@ export const appRouter = router({
   aggregate: aggregateRouter,
   notifications: notificationsRouter,
   approvals: approvalsRouter,
+  journals: journalsRouter,
   members: membersRouter,
   gst2b: gst2bRouter,
   moneyCheck: moneyCheckRouter,
