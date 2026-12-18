@@ -129,3 +129,12 @@ describe("parseBillButton", () => {
     expect(parseBillButton("")).toBeNull();
   });
 });
+
+describe("bills found in Gmail", () => {
+  it("say where they were found instead of who forwarded them", () => {
+    const text = billAlertText(payload({ source: "gmail" }));
+    expect(text).toContain("Found in: owner@gmail.com (Gmail)");
+    expect(text).not.toContain("Forwarded by");
+    expect(billAlertText(payload())).toContain("Forwarded by: owner@gmail.com");
+  });
+});

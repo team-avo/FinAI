@@ -100,6 +100,10 @@ async function findOrCreateVendor(conn: ZohoConnection, p: BillPayload): Promise
 
 /** The invoice number, or a stand-in when it has none (Zoho needs one). */
 export function billNumberFor(p: BillPayload): string {
+  // A Gmail id is gmail:<connection>:<message>; the message id tells bills apart.
+  if (!p.invoice.invoiceNumber && p.inboundEmailId.startsWith("gmail:")) {
+    return `GM-${(p.inboundEmailId.split(":").pop() ?? "").slice(-8).toUpperCase()}`;
+  }
   return (
     p.invoice.invoiceNumber ||
     `FWD-${p.inboundEmailId
@@ -199,7 +203,10 @@ export async function recordApprovedBill(row: ApprovalRow): Promise<BillRecordRe
       source_of_supply: vendorState ? GST_STATES[vendorState].code : undefined,
       destination_of_supply: businessState ? GST_STATES[businessState].code : undefined,
       is_inclusive_tax: false,
-      notes: `Forwarded to FinAI by ${p.forwardedBy}.`,
+      notes:
+        p.source === "gmail"
+          ? `Found by FinAI in ${p.forwardedBy}'s Gmail.`
+          : `Forwarded to FinAI by ${p.forwardedBy}.`,
       line_items: lines,
       ...(inv.roundOff ? { adjustment: inv.roundOff, adjustment_description: "Round off" } : {}),
     };

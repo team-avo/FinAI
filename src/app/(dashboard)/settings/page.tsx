@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
 import { BillInboxCard } from "@/components/settings/bill-inbox";
+import { GmailConnectCard } from "@/components/settings/gmail-connect";
 import { GstRatesCard } from "@/components/settings/gst-rates";
 import { TeamTab } from "@/components/settings/team-tab";
 import { WhatsAppConnectCard } from "@/components/settings/whatsapp-connect";
@@ -520,6 +521,8 @@ function IntegrationsTab() {
       <WhatsAppConnectCard />
 
       <BillInboxCard />
+
+      <GmailConnectCard />
     </div>
   );
 }

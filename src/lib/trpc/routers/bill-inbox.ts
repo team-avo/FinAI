@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, notLike } from "drizzle-orm";
 import { z } from "zod";
 import { inboxDomain, newInboxLocalPart, normaliseSenderRule } from "@/lib/bills/email";
 import { db } from "@/lib/db/client";
@@ -67,7 +67,10 @@ export const billInboxRouter = router({
           receivedAt: inboundBillEmails.receivedAt,
         })
         .from(inboundBillEmails)
-        .where(eq(inboundBillEmails.orgId, ctx.orgId))
+        // Gmail finds show on the Gmail card; most of those emails aren't bills.
+        .where(
+          and(eq(inboundBillEmails.orgId, ctx.orgId), notLike(inboundBillEmails.id, "gmail:%")),
+        )
         .orderBy(desc(inboundBillEmails.receivedAt))
         .limit(10),
     ]);

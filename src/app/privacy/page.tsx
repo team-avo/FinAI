@@ -21,7 +21,7 @@ export default function PrivacyPage() {
     <main className="mx-auto max-w-2xl space-y-8 px-4 py-12 leading-relaxed text-fg">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">FinAI privacy policy</h1>
-        <p className="text-sm text-fg-muted">Last updated 9 December 2026</p>
+        <p className="text-sm text-fg-muted">Last updated 18 December 2026</p>
         <p>
           FinAI is an invoicing assistant run by Advertout. You can use it on WhatsApp or on the web
           to add clients and create invoices in Zoho Books. This page explains what FinAI collects,
@@ -39,6 +39,7 @@ export default function PrivacyPage() {
           </li>
           <li>Your name and email address, if you sign in to the FinAI web app.</li>
           <li>The connection to your Zoho Books organisation, if you link it.</li>
+          <li>Vendor invoices found in your Gmail, if you connect it (see below).</li>
         </ul>
       </Section>
 
@@ -55,9 +56,49 @@ export default function PrivacyPage() {
           <li>Meta (WhatsApp), to receive and send WhatsApp messages.</li>
           <li>Anthropic (Claude), to understand your messages and photos and write replies.</li>
           <li>Zoho Books, where your clients and invoices are created.</li>
+          <li>Google (Gmail), if you connect it, to find vendor invoices in your email.</li>
           <li>Our hosting and database providers, to run FinAI and store its records.</li>
         </ul>
         <p>Each of these handles the data under its own privacy terms.</p>
+      </Section>
+
+      <Section title="Gmail, if you connect it">
+        <p>
+          In Settings → Integrations you can let FinAI read your Gmail to find vendor invoices, so
+          you don't have to forward them. FinAI asks Google for read-only access: it can't send,
+          change or delete your email.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            FinAI looks only at email that arrives after you connect, and opens only emails that
+            look like bills: an invoice PDF or photo, or invoice, receipt or bill in the subject. It
+            never opens the rest of your inbox.
+          </li>
+          <li>
+            Claude (Anthropic) reads those emails and their attachments to find the invoice details.
+            For an invoice, FinAI keeps the details, the email's subject and the invoice file (until
+            you answer YES or NO on WhatsApp). For anything else it keeps only a note that the email
+            was checked, without its subject or content.
+          </li>
+          <li>
+            Gmail data is used only to find and record your bills. It isn't sold, used for
+            advertising, or used to train AI models.
+          </li>
+          <li>
+            Disconnect at any time in Settings → Integrations, or in your Google Account under
+            Security → Third-party connections. FinAI then deletes its access.
+          </li>
+        </ul>
+        <p>
+          FinAI's use and transfer of information received from Google APIs adheres to the{" "}
+          <a
+            className="underline"
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+          >
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements.
+        </p>
       </Section>
 
       <Section title="How long it's kept">
