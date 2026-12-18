@@ -42,22 +42,6 @@ export const settingsRouter = router({
       return org;
     }),
 
-  coa: protectedProcedure
-    .input(z.object({ type: z.enum(["asset", "liability", "income", "expense", "equity", "all"]).optional() }))
-    .query(async ({ ctx, input }) => {
-      const conditions = [eq(chartOfAccounts.orgId, ctx.orgId)];
-
-      if (input.type && input.type !== "all") {
-        conditions.push(eq(chartOfAccounts.type, input.type));
-      }
-
-      return db
-        .select()
-        .from(chartOfAccounts)
-        .where(and(...conditions))
-        .orderBy(chartOfAccounts.code);
-    }),
-
   taxRates: protectedProcedure.query(async ({ ctx }) => {
     return db
       .select()
