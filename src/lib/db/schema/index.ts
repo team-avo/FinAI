@@ -6,6 +6,7 @@ export * from "./chart-of-accounts";
 export * from "./contacts";
 export * from "./dashboards";
 export * from "./expenses";
+export * from "./gmail";
 export * from "./gst2b";
 export * from "./invites";
 export * from "./invoices";

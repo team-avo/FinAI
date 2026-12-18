@@ -14,7 +14,6 @@ import {
   downloadAttachment,
   getReceivedEmail,
   listReceivedAttachments,
-  type ReceivedAttachment,
   type ReceivedEmailEvent,
 } from "@/lib/email/inbound";
 import { logActivity } from "@/lib/trpc/routers/activity";
@@ -67,7 +66,19 @@ async function setStatus(id: string, status: string, detail?: string, orgId?: st
     .where(eq(inboundBillEmails.id, id));
 }
 
-function fileType(a: ReceivedAttachment): string {
+/** An attachment of an email that may hold a vendor's invoice, from either source. */
+export interface BillAttachment {
+  filename: string | null;
+  contentType: string;
+  size: number;
+  /** "attachment" or "inline" (an image in the body, such as a logo). */
+  disposition: string | null;
+  load: () => Promise<Buffer>;
+}
+
+type AttachmentInfo = Pick<BillAttachment, "filename" | "contentType" | "size" | "disposition">;
+
+function fileType(a: AttachmentInfo): string {
   const type = a.contentType.split(";")[0].trim().toLowerCase();
   if (type === "application/octet-stream" && a.filename?.toLowerCase().endsWith(".pdf")) {
     return "application/pdf";
@@ -76,7 +87,7 @@ function fileType(a: ReceivedAttachment): string {
 }
 
 /** Attachments that could be the invoice: PDFs first, then real photos. */
-export function invoiceCandidates(attachments: ReceivedAttachment[]): ReceivedAttachment[] {
+export function invoiceCandidates<T extends AttachmentInfo>(attachments: T[]): T[] {
   const usable = attachments.filter((a) => isReadableInvoiceFile(fileType(a)));
   const pdfs = usable.filter((a) => fileType(a) === "application/pdf");
   const images = usable.filter(
@@ -208,7 +219,6 @@ async function handle(event: ReceivedEmailEvent): Promise<void> {
     return;
   }
   const forwarderUserId = allowed.members.find((m) => m.email === forwardedBy)?.userId ?? null;
-  const recipients = await billRecipients(orgId, forwarderUserId);
 
   // An auto-forward keeps the vendor as the sender; a manual one quotes them.
   // A sender who isn't a member (an allowed vendor domain) is the vendor.
@@ -217,6 +227,64 @@ async function handle(event: ReceivedEmailEvent): Promise<void> {
     ? (parseAddress(headers.from) ?? parseAddress(email.from))
     : (originalSender(text) ??
       (forwarderUserId ? null : (parseAddress(headers.from) ?? parseAddress(email.from))));
+
+  await processBillEmail({
+    id: email.id,
+    orgId,
+    source: "forward",
+    forwardedBy,
+    forwarderUserId,
+    subject: email.subject,
+    text,
+    vendor,
+    attachments: (await listReceivedAttachments(email.id)).map((a) => ({
+      filename: a.filename,
+      contentType: a.contentType,
+      size: a.size,
+      disposition: a.disposition,
+      load: () => downloadAttachment(a),
+    })),
+  });
+}
+
+/**
+ * An email that may hold a vendor invoice, once its company and sender are
+ * known: forwarded to the bills address, or found in a connected Gmail
+ * (src/lib/gmail/scan.ts). Its id is already claimed in inbound_bill_emails.
+ */
+export interface BillEmail {
+  id: string;
+  orgId: string;
+  source: "forward" | "gmail";
+  /** Who forwarded it, or the Gmail address it was found in. */
+  forwardedBy: string;
+  /** That person's FinAI user, so their own WhatsApp is asked first. */
+  forwarderUserId: string | null;
+  subject: string;
+  text: string;
+  /** The vendor: the original sender, when it's known. */
+  vendor: { name?: string | null; email: string } | null;
+  attachments: BillAttachment[];
+}
+
+/** "forwarded by a@b.in" or "found in a@b.in's Gmail", for messages. */
+export function billVia(e: Pick<BillEmail, "source" | "forwardedBy">): string {
+  return e.source === "gmail"
+    ? `found in ${e.forwardedBy}'s Gmail`
+    : `forwarded by ${e.forwardedBy}`;
+}
+
+/**
+ * Read the invoice, check it, and ask on WhatsApp. A forwarded email always
+ * gets an answer; a Gmail email that turns out not to be a new invoice is
+ * dropped quietly, since nobody sent it to FinAI.
+ */
+export async function processBillEmail(e: BillEmail): Promise<void> {
+  const { orgId, forwardedBy, forwarderUserId, vendor, text } = e;
+  const quiet = e.source === "gmail";
+  const recipients = await billRecipients(orgId, forwarderUserId);
+  const email = { id: e.id, subject: e.subject };
+  const via = billVia(e);
   const emailContext = [
     `Subject: ${email.subject}`,
     vendor
@@ -244,13 +312,13 @@ async function handle(event: ReceivedEmailEvent): Promise<void> {
   let invoice: PurchaseInvoice | null = null;
   let file: { data: Buffer; name: string; type: string } | null = null;
   const tooBig: string[] = [];
-  const candidates = invoiceCandidates(await listReceivedAttachments(email.id));
+  const candidates = invoiceCandidates(e.attachments);
   for (const a of candidates.slice(0, MAX_TRIES)) {
     if (a.size > MAX_FILE_BYTES) {
       tooBig.push(a.filename ?? "an attachment");
       continue;
     }
-    const data = await downloadAttachment(a);
+    const data = await a.load();
     const type = fileType(a);
     const read = await readPurchaseInvoice({ file: { data, type }, emailContext, expenseAccounts });
     if (read.isInvoice) {
@@ -276,6 +344,7 @@ async function handle(event: ReceivedEmailEvent): Promise<void> {
       ? `${tooBig.join(", ")} is over 10 MB`
       : "no invoice in the attachments or text";
     await setStatus(email.id, "no_invoice", why, orgId);
+    if (quiet) return;
     const note = tooBig.length
       ? `I got "${email.subject}" from ${forwardedBy}, but ${why}, so I couldn't read it.`
       : `I got "${email.subject}" from ${forwardedBy}, but couldn't find an invoice in it. Forward the email with the invoice PDF attached.`;
@@ -298,11 +367,17 @@ async function handle(event: ReceivedEmailEvent): Promise<void> {
     state: org?.stateCode ?? org?.state,
   });
   const vendorEmail = vendor?.email ?? invoice.vendorEmail?.toLowerCase() ?? null;
+  // A copy of the company's own sales invoice in someone's Gmail isn't a bill.
+  if (quiet && invoice.vendorGstin && org?.gstin && invoice.vendorGstin === org.gstin) {
+    await setStatus(email.id, "own_invoice", "The company's own sales invoice", orgId);
+    return;
+  }
   const label = `${vendorLabel(invoice)}${invoice.invoiceNumber ? ` (invoice ${invoice.invoiceNumber})` : ""}`;
 
   const duplicate = await findDuplicate(orgId, invoice);
   if (duplicate) {
     await setStatus(email.id, "duplicate", `Same as approval ${duplicate.id}`, orgId);
+    if (quiet) return;
     // Name it as first read: that's what the earlier alert showed.
     const prior = (duplicate.payload as BillPayload).invoice;
     const priorLabel = `${vendorLabel(prior)} (invoice ${prior.invoiceNumber})`;
@@ -320,7 +395,7 @@ async function handle(event: ReceivedEmailEvent): Promise<void> {
     for (const to of recipients) {
       await sendBillNote(
         to,
-        `🧾 Invoice from ${label} for ${amountLabel(invoice)}, forwarded by ${forwardedBy}. I can't add it by myself: ${check.blocking.join(" ")}`,
+        `🧾 Invoice from ${label} for ${amountLabel(invoice)}, ${via}. I can't add it by myself: ${check.blocking.join(" ")}`,
       );
     }
     return;
@@ -328,6 +403,7 @@ async function handle(event: ReceivedEmailEvent): Promise<void> {
 
   const payload: BillPayload = {
     inboundEmailId: email.id,
+    source: e.source,
     forwardedBy,
     vendorEmail,
     notifiedNumbers: recipients,
@@ -370,7 +446,7 @@ async function handle(event: ReceivedEmailEvent): Promise<void> {
   }
   logActivity({
     orgId,
-    actor: "email",
+    actor: e.source === "gmail" ? "gmail" : "email",
     action: "bill:received",
     entityType: "approval",
     entityRef: approval.id,

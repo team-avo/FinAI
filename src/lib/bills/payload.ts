@@ -9,9 +9,11 @@ import { formatDate, type PurchaseInvoice, purchaseInvoiceSchema } from "./invoi
  */
 
 export const billPayloadSchema = z.object({
-  /** inbound_bill_emails.id (Resend's email id); the invoice file is kept there. */
+  /** inbound_bill_emails.id (Resend's email id, or gmail:…); the invoice file is kept there. */
   inboundEmailId: z.string(),
-  /** Who forwarded it to the bills address. */
+  /** How it reached FinAI: forwarded to the bills address, or found in a connected Gmail. */
+  source: z.enum(["forward", "gmail"]).optional(),
+  /** Who forwarded it, or the Gmail address it was found in. */
   forwardedBy: z.string(),
   /** The vendor's email: the forwarded message's sender, or the sender of an auto-forward. */
   vendorEmail: z.string().nullable(),
@@ -50,7 +52,9 @@ export function billAlertText(p: BillPayload): string {
     `Amount: ${amountLabel(inv)}`,
   ];
   if (inv.vendorGstin) lines.push(`Vendor GSTIN: ${inv.vendorGstin}`);
-  lines.push(`Forwarded by: ${p.forwardedBy}`);
+  lines.push(
+    p.source === "gmail" ? `Found in: ${p.forwardedBy} (Gmail)` : `Forwarded by: ${p.forwardedBy}`,
+  );
   const ask =
     "\nAdd it to your books? It'll go into Zoho Books as a bill, with the invoice attached.";
   let text = lines.join("\n");

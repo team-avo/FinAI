@@ -203,6 +203,7 @@ function BillRecordSummary({
   };
   const warnings = (payload.warnings as string[] | undefined) ?? [];
   const forwardedBy = payload.forwardedBy as string | undefined;
+  const fromGmail = payload.source === "gmail";
   const vendorEmail = payload.vendorEmail as string | null | undefined;
   return (
     <div className="text-[12px] text-fg-muted mt-1 space-y-0.5">
@@ -228,8 +229,12 @@ function BillRecordSummary({
         </p>
       ))}
       <p className="opacity-70">
-        {forwardedBy ? `Forwarded by ${forwardedBy}. ` : ""}Approving adds it to Zoho Books as a
-        bill.
+        {forwardedBy
+          ? fromGmail
+            ? `Found in ${forwardedBy}'s Gmail. `
+            : `Forwarded by ${forwardedBy}. `
+          : ""}
+        Approving adds it to Zoho Books as a bill.
         {pending && payload.fileName ? (
           <>
             {" "}
