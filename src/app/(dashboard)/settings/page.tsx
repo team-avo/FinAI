@@ -80,7 +80,6 @@ function SettingsPageInner() {
   }, []);
 
   const org = trpc.settings.org.useQuery();
-  const coa = trpc.settings.coa.useQuery({ type: "all" });
   const taxRates = trpc.settings.taxRates.useQuery();
   const profile = trpc.settings.profile.useQuery();
   const activeSessions = trpc.settings.activeSessions.useQuery();
@@ -149,7 +148,6 @@ function SettingsPageInner() {
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="org">Organization</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
-          <TabsTrigger value="coa">Chart of Accounts</TabsTrigger>
           <TabsTrigger value="tax">Tax Rates</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
         </TabsList>
@@ -407,67 +405,9 @@ function SettingsPageInner() {
           </form>
         </TabsContent>
 
-        {/* Chart of Accounts Tab */}
+        {/* Team Tab */}
         <TabsContent value="team">
           <TeamTab />
-        </TabsContent>
-
-        <TabsContent value="coa">
-          <Card>
-            <CardHeader>
-              <CardTitle>Chart of Accounts</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0 pb-1">
-              {coa.isLoading ? (
-                <div className="p-4 space-y-2">
-                  {Array.from({ length: 8 }).map((_, i) => (
-                    <ShimmerSkeleton key={i} className="h-8 rounded" />
-                  ))}
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Code</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>System</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {coa.data?.map((acc) => (
-                      <TableRow key={acc.id}>
-                        <TableCell className="font-mono text-[12px] text-fg-muted">
-                          {acc.code}
-                        </TableCell>
-                        <TableCell className="text-fg">{acc.name}</TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              acc.type === "asset"
-                                ? "info"
-                                : acc.type === "liability"
-                                  ? "warning"
-                                  : acc.type === "income"
-                                    ? "positive"
-                                    : acc.type === "expense"
-                                      ? "negative"
-                                      : "default"
-                            }
-                          >
-                            {acc.type}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {acc.isSystem && <Badge variant="accent">System</Badge>}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
         </TabsContent>
 
         {/* Integrations Tab */}
