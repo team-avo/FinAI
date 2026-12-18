@@ -9,9 +9,9 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
 import { BillInboxCard } from "@/components/settings/bill-inbox";
+import { GstRatesCard } from "@/components/settings/gst-rates";
 import { TeamTab } from "@/components/settings/team-tab";
 import { WhatsAppConnectCard } from "@/components/settings/whatsapp-connect";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -80,7 +80,6 @@ function SettingsPageInner() {
   }, []);
 
   const org = trpc.settings.org.useQuery();
-  const taxRates = trpc.settings.taxRates.useQuery();
   const profile = trpc.settings.profile.useQuery();
   const activeSessions = trpc.settings.activeSessions.useQuery();
 
@@ -417,49 +416,7 @@ function SettingsPageInner() {
 
         {/* Tax Rates Tab */}
         <TabsContent value="tax">
-          <Card>
-            <CardHeader>
-              <CardTitle>GST Tax Rates</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0 pb-1">
-              {taxRates.isLoading ? (
-                <div className="p-4 space-y-2">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <ShimmerSkeleton key={i} className="h-8 rounded" />
-                  ))}
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="text-right">Rate</TableHead>
-                      <TableHead>Active</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {taxRates.data?.map((rate) => (
-                      <TableRow key={rate.id}>
-                        <TableCell className="font-medium text-fg">{rate.name}</TableCell>
-                        <TableCell>
-                          <Badge variant="default">{rate.type.toUpperCase()}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
-                          {rate.rate}%
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={rate.isActive ? "positive" : "default"}>
-                            {rate.isActive ? "Active" : "Inactive"}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+          <GstRatesCard />
         </TabsContent>
       </Tabs>
     </div>

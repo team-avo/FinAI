@@ -9,6 +9,8 @@ import {
 import { enqueueApproval } from "@/lib/approvals/enqueue";
 import { db } from "@/lib/db/client";
 import { approvalQueue, users } from "@/lib/db/schema";
+import { pickInvoiceGstRate } from "@/lib/gst-rates";
+import { getOrgGstRates } from "@/lib/org-gst-rates";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { formatINR } from "@/lib/utils";
 import { sendApprovalButtons, sendDocument, uploadMedia } from "@/lib/whatsapp/client";
@@ -61,7 +63,15 @@ export const draftZohoInvoiceParams = z.object({
   gstRate: z
     .number()
     .optional()
-    .describe("GST rate in percent. Defaults to 18. Only set it if the user names another rate."),
+    .describe(
+      "GST rate in percent. Leave it out to use the company's usual rate (Settings → Tax Rates). Only set it if the user names a rate.",
+    ),
+  gstRateConfirmed: z
+    .boolean()
+    .optional()
+    .describe(
+      "True only after the user confirmed a GST rate the company doesn't usually charge, when the tool asked.",
+    ),
   gstMode: z
     .enum(["extra", "included", "none"])
     .optional()
@@ -140,14 +150,24 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
 
       // GST: CGST + SGST inside the business's state, IGST across states, none
       // for overseas clients. Zoho needs the tax on every line.
-      const [client, businessState, taxes] = await Promise.all([
+      const [client, businessState, taxes, companyRates] = await Promise.all([
         getZohoContact(conn, customer.contact_id),
         getZohoOrganisationState(conn),
         listZohoTaxes(conn),
+        getOrgGstRates(ctx.orgId),
       ]);
+      // The rate: the one the user named, or the company's usual one. A rate
+      // the company doesn't charge needs the user's OK. No GST, no question.
+      const chargesGst = input.gstMode !== "none" && client.gst_treatment !== "overseas";
+      const rate = pickInvoiceGstRate({
+        requested: input.gstRate,
+        companyRates,
+        confirmed: input.gstRateConfirmed,
+      });
+      if (chargesGst && !rate.ok) return rate.message;
       const gst = chooseGstTax({
         taxes,
-        rate: input.gstRate ?? 18,
+        rate: rate.ok ? rate.rate : (input.gstRate ?? 18),
         mode: input.gstMode ?? "extra",
         overseas: client.gst_treatment === "overseas",
         clientState: client.place_of_contact ?? client.billing_address?.state,

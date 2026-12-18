@@ -1,7 +1,11 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { chartOfAccounts, organizations, taxRates, users, sessions } from "@/lib/db/schema";
+import { chartOfAccounts, organizations, users, sessions } from "@/lib/db/schema";
+import { normaliseGstRates } from "@/lib/gst-rates";
+import { getOrgGstRates } from "@/lib/org-gst-rates";
+import { logActivity } from "./activity";
 import { router, protectedProcedure } from "../init";
 import { auth } from "@/lib/auth";
 
@@ -42,13 +46,39 @@ export const settingsRouter = router({
       return org;
     }),
 
-  taxRates: protectedProcedure.query(async ({ ctx }) => {
-    return db
-      .select()
-      .from(taxRates)
-      .where(eq(taxRates.orgId, ctx.orgId))
-      .orderBy(taxRates.rate);
-  }),
+  /** The GST rates the company charges, for Settings → Tax Rates. */
+  gstRates: protectedProcedure.query(async ({ ctx }) => ({
+    selected: await getOrgGstRates(ctx.orgId),
+    canEdit: ctx.role === "owner" || ctx.role === "accountant",
+  })),
+
+  setGstRates: protectedProcedure
+    .input(z.object({ rates: z.array(z.number()) }))
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.role !== "owner" && ctx.role !== "accountant") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Only owners and accountants can change the company's GST rates.",
+        });
+      }
+      const rates = normaliseGstRates(input.rates);
+      if (rates.length === 0) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Pick at least one GST rate." });
+      }
+      await db
+        .update(organizations)
+        .set({ gstRates: rates, updatedAt: new Date() })
+        .where(eq(organizations.id, ctx.orgId));
+      await logActivity({
+        orgId: ctx.orgId,
+        actor: `user:${ctx.userId}`,
+        action: "settings:gst_rates_set",
+        entityType: "organization",
+        entityRef: ctx.orgId,
+        input: { rates },
+      });
+      return { rates };
+    }),
 
   incomeAccounts: protectedProcedure.query(async ({ ctx }) => {
     return db

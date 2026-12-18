@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { jsonb, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { createId } from "@/lib/db/utils";
 
 export const organizations = pgTable("organizations", {
@@ -16,6 +16,11 @@ export const organizations = pgTable("organizations", {
   logoUrl: text("logo_url"),
   currency: varchar("currency", { length: 3 }).notNull().default("INR"),
   fiscalYearStart: varchar("fiscal_year_start", { length: 5 }).notNull().default("04-01"),
+  /**
+   * The GST rates (in percent) the company charges on its sales, chosen in
+   * Settings → Tax Rates. Null until someone answers. See src/lib/gst-rates.ts.
+   */
+  gstRates: jsonb("gst_rates").$type<number[]>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
