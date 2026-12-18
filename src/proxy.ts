@@ -10,6 +10,8 @@ const PUBLIC_PATHS = [
   "/api/trpc",
   "/api/whatsapp",
   "/api/email/inbound",
+  // Gmail's new-email notices from Google Pub/Sub; the route checks its own token.
+  "/api/gmail/push",
   "/api/cron",
   "/api/ocr",
   "/api/ai",
