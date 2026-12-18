@@ -10,12 +10,14 @@ const zoho = vi.hoisted(() => ({
 }));
 const rows = vi.hoisted(() => ({ approvals: [] as unknown[], users: [] as unknown[] }));
 const enqueueApproval = vi.hoisted(() => vi.fn());
+const company = vi.hoisted(() => ({ gstRates: null as number[] | null }));
 
 vi.mock("@/lib/zoho/invoices", () => zoho);
 vi.mock("@/lib/zoho/auth", () => ({ findConnectionForUserOrg: async () => ({ id: "c1" }) }));
 vi.mock("@/lib/approvals/enqueue", () => ({ enqueueApproval }));
 vi.mock("@/lib/trpc/routers/activity", () => ({ logActivity: async () => {} }));
 vi.mock("@/lib/whatsapp/client", () => ({}));
+vi.mock("@/lib/org-gst-rates", () => ({ getOrgGstRates: async () => company.gstRates }));
 vi.mock("@/lib/db/client", async () => {
   const schema = await import("@/lib/db/schema");
   return {
@@ -71,6 +73,7 @@ beforeEach(() => {
     sub_total: 25000,
   });
   enqueueApproval.mockResolvedValue({ id: "a1" });
+  company.gstRates = null;
   rows.users = [{ name: "Bala" }];
   rows.approvals = [
     {
@@ -111,5 +114,62 @@ describe("draftZohoInvoice duplicate check", () => {
     rows.approvals = [];
     expect(await run(request)).toMatch(/^Drafted INV-000006/);
     expect(zoho.createZohoDraftInvoice.mock.calls[0][1].lines[0]).toMatchObject({ taxId: "i18" });
+  });
+});
+
+describe("draftZohoInvoice GST rate", () => {
+  beforeEach(() => {
+    rows.approvals = [];
+    zoho.listZohoTaxes.mockResolvedValue([
+      {
+        tax_id: "i5",
+        tax_name: "IGST5",
+        tax_percentage: 5,
+        tax_type: "tax",
+        tax_specific_type: "igst",
+      },
+      {
+        tax_id: "i18",
+        tax_name: "IGST18",
+        tax_percentage: 18,
+        tax_type: "tax",
+        tax_specific_type: "igst",
+      },
+    ]);
+  });
+
+  const taxId = () => zoho.createZohoDraftInvoice.mock.calls[0][1].lines[0].taxId;
+
+  it("uses the company's only rate when the user names none", async () => {
+    company.gstRates = [0, 5];
+    expect(await run(request)).toMatch(/^Drafted INV-000006/);
+    expect(taxId()).toBe("i5");
+  });
+
+  it("asks which rate when the company charges several and none is 18%", async () => {
+    company.gstRates = [5, 40];
+    const reply = await run(request);
+    expect(reply).toContain("this company charges GST at 5% and 40%");
+    expect(zoho.createZohoDraftInvoice).not.toHaveBeenCalled();
+  });
+
+  it("asks before using a rate the company doesn't charge, then drafts once confirmed", async () => {
+    company.gstRates = [5];
+    const reply = await run({ ...request, gstRate: 18 });
+    expect(reply).toContain("18% isn't one of the GST rates this company charges (5%");
+    expect(zoho.createZohoDraftInvoice).not.toHaveBeenCalled();
+
+    expect(await run({ ...request, gstRate: 18, gstRateConfirmed: true })).toMatch(/^Drafted/);
+    expect(taxId()).toBe("i18");
+  });
+
+  it("asks nothing about the rate when there's no GST", async () => {
+    company.gstRates = [5, 40];
+    zoho.getZohoContact.mockResolvedValue({
+      contact_id: "sunrise",
+      contact_name: "Sunrise Dental Clinic",
+      gst_treatment: "overseas",
+    });
+    expect(await run(request)).toMatch(/^Drafted/);
   });
 });
