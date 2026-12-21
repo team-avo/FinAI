@@ -295,8 +295,50 @@ describe("handleWhatsAppMessage", () => {
     expect(resolveSender).not.toHaveBeenCalled();
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
     const { text: body } = sendTextMessage.mock.calls[0][0];
-    expect(body).toMatch(/connected to Acme Traders/);
-    expect(body).not.toMatch(/Zoho invoices/);
+    expect(body).toMatch(/You've joined \*Acme Traders\*/);
+    expect(body).toMatch(/Your access: Expenses only/);
+    expect(body).not.toMatch(/Zoho Books/);
+  });
+
+  it("links a number that sends the message the join link fills in", async () => {
+    redeemJoinCode.mockResolvedValue({
+      ok: true,
+      orgId: "org_acme",
+      orgName: "Acme Traders",
+      canInvoice: true,
+      relinked: false,
+    });
+    await handleWhatsAppMessage(
+      text(
+        STRANGER,
+        "Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.\n\nCompany: Acme Traders\nGSTIN: 09AAKCT4821M1ZT\nPlan: Pro\n\nMy joining code is K7QW-2MHD.",
+      ),
+    );
+
+    expect(redeemJoinCode).toHaveBeenCalledWith(STRANGER, "K7QW2MHD");
+    expect(runWhatsAppAgent).not.toHaveBeenCalled();
+    expect(sendTextMessage.mock.calls[0][0].text).toMatch(/You've joined \*Acme Traders\*/);
+  });
+
+  it("links a number that isn't linked yet when it types just the code", async () => {
+    redeemJoinCode.mockResolvedValue({
+      ok: true,
+      orgId: "org_acme",
+      orgName: "Acme Traders",
+      canInvoice: false,
+      relinked: false,
+    });
+    await handleWhatsAppMessage(text(STRANGER, "k7qw-2mhd"));
+
+    expect(redeemJoinCode).toHaveBeenCalledWith(STRANGER, "K7QW2MHD");
+    expect(sendTextMessage.mock.calls[0][0].text).toMatch(/You've joined \*Acme Traders\*/);
+  });
+
+  it("reads a code-shaped word from a linked number as a question, not a code", async () => {
+    await handleWhatsAppMessage(text(PARTNER, "EXPENSES"));
+
+    expect(redeemJoinCode).not.toHaveBeenCalled();
+    expect(runWhatsAppAgent).toHaveBeenCalled();
   });
 
   it("explains a join code that didn't work", async () => {

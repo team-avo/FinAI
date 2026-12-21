@@ -3,8 +3,8 @@ import { normalizePhone } from "./invoice-sender";
 
 /**
  * Pure helpers for linking a WhatsApp number to a company: phone numbers in
- * E.164 and the one-time "JOIN <code>" codes. No DB or network, so they're
- * unit-tested on their own.
+ * E.164, the one-time joining codes, and the message the join link fills in.
+ * No DB or network, so they're unit-tested on their own.
  */
 
 /** Letters and digits that can't be misread for each other: no 0/O or 1/I/L. */
@@ -24,16 +24,114 @@ export function generateJoinCode(): string {
   return code;
 }
 
+/** "K7QW-2MHD": a code as people read and type it. The dash is optional when typed. */
+export function formatJoinCode(code: string): string {
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
+/** A code as typed: two halves of four, with or without a dash or space between. */
+const TYPED_CODE = "([A-Za-z0-9]{4})[\\s-]?([A-Za-z0-9]{4})";
+const JOINING_CODE_PHRASE = new RegExp(
+  `\\bjoin(?:ing)?\\s+code\\b(?:\\s+is)?[\\s:#-]*${TYPED_CODE}(?![A-Za-z0-9])`,
+  "i",
+);
+const ONLY_A_CODE = new RegExp(`^\\s*${TYPED_CODE}\\s*[.!]?\\s*$`);
+
+function toCode(first: string, second: string): string | null {
+  const code = `${first}${second}`.toUpperCase();
+  return CODE_SHAPE.test(code) ? code : null;
+}
+
 /**
- * The code in a "JOIN <code>" message, or null when the message isn't one.
- * Case doesn't matter, and nor do a dash or spaces inside the code, so a code
- * typed by hand ("join k7qw-2mhd") works as well as the pre-filled message.
+ * The code in a message asking to join, or null when the message isn't one:
+ * the message the join link fills in ("… My joining code is K7QW-2MHD."), or
+ * "JOIN <code>" from links made before that. Case doesn't matter, and nor do a
+ * dash or spaces inside the code, so a code typed by hand works too.
  */
 export function parseJoinCode(text: string): string | null {
-  const match = /^\s*join\b[\s:#-]*(.+?)\s*$/i.exec(text);
-  if (!match) return null;
-  const code = match[1].replace(/[\s-]/g, "").toUpperCase();
-  return CODE_SHAPE.test(code) ? code : null;
+  const legacy = /^\s*join\b[\s:#-]*(.+?)\s*$/i.exec(text);
+  if (legacy) {
+    const code = legacy[1].replace(/[\s-]/g, "").toUpperCase();
+    if (CODE_SHAPE.test(code)) return code;
+  }
+  const phrase = JOINING_CODE_PHRASE.exec(text);
+  return phrase ? toCode(phrase[1], phrase[2]) : null;
+}
+
+/**
+ * A message that is only a code ("K7QW-2MHD"), as someone might type it from
+ * the screen. Only a number that isn't linked yet should be read this way: from
+ * a linked number, a word like "EXPENSES" is a question, not a code.
+ */
+export function parseTypedJoinCode(text: string): string | null {
+  const match = ONLY_A_CODE.exec(text);
+  return match ? toCode(match[1], match[2]) : null;
+}
+
+/** One line, at most `max` characters: a name or company as it goes into a message. */
+function oneLine(value: string | null | undefined, max: number): string {
+  return (value ?? "").replace(/\s+/g, " ").trim().slice(0, max).trim();
+}
+
+/** Who is joining and their company, as the join message describes them. */
+export interface JoinDetails {
+  /** The person joining, when FinAI knows them. */
+  name?: string | null;
+  /** An owner made the code for a teammate, rather than for their own number. */
+  teammate?: boolean;
+  orgName: string;
+  gstin?: string | null;
+  city?: string | null;
+  state?: string | null;
+  /** The plan the company signed up for: basic, pro or exclusive. */
+  plan?: string | null;
+}
+
+const PLAN_LABEL: Record<string, string> = { basic: "Basic", pro: "Pro", exclusive: "Exclusive" };
+
+/**
+ * The message the join link fills in, sent by the person joining. Only the
+ * code links the number: the name, company and plan make it read like a real
+ * request, and aren't trusted (they can be edited before it's sent). Lines
+ * FinAI has nothing for are left out.
+ *
+ *   Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.
+ *
+ * or, from a teammate:
+ *
+ *   Hi FinAI, I'm Ravi Kumar, a team member at Acme Traders, and I'm joining
+ *   FinAI on WhatsApp as well. Here are my organization details.
+ *
+ * then:
+ *
+ *   Company: Acme Traders
+ *   GSTIN: 09AAKCT4821M1ZT
+ *   Location: Noida, Uttar Pradesh
+ *   Plan: Pro
+ *
+ *   My joining code is K7QW-2MHD.
+ */
+export function joinMessage(code: string, who: JoinDetails): string {
+  const name = oneLine(who.name, 60);
+  const org = oneLine(who.orgName, 80);
+  const gstin = oneLine(who.gstin, 15).toUpperCase();
+  const place = [oneLine(who.city, 60), oneLine(who.state, 60)].filter(Boolean).join(", ");
+  const plan = PLAN_LABEL[who.plan ?? ""];
+
+  const intro = who.teammate
+    ? `Hi FinAI, I'm ${name ? `${name}, ` : ""}a team member at ${org || "my company"}, and I'm joining FinAI on WhatsApp as well. Here are my organization details.`
+    : name
+      ? `Hi FinAI, I'm ${name}${org ? ` from ${org}` : ""}, and here are my organization details.`
+      : `Hi FinAI, I'm joining ${org || "my company"} on FinAI, and here are my organization details.`;
+  const details = [
+    org && `Company: ${org}`,
+    gstin && `GSTIN: ${gstin}`,
+    place && `Location: ${place}`,
+    plan && `Plan: ${plan}`,
+  ].filter(Boolean);
+  return [intro, details.join("\n"), `My joining code is ${formatJoinCode(code)}.`]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /**
@@ -54,7 +152,7 @@ export function maskPhone(phone: string): string {
   return `•••• ${normalizePhone(phone).slice(-4)}`;
 }
 
-/** The wa.me link that opens a chat with FinAI with "JOIN <code>" typed in. */
-export function waJoinLink(finaiNumber: string, code: string): string {
-  return `https://wa.me/${normalizePhone(finaiNumber)}?text=${encodeURIComponent(`JOIN ${code}`)}`;
+/** The wa.me link that opens a chat with FinAI with the join message typed in. */
+export function waJoinLink(finaiNumber: string, code: string, who: JoinDetails): string {
+  return `https://wa.me/${normalizePhone(finaiNumber)}?text=${encodeURIComponent(joinMessage(code, who))}`;
 }

@@ -34,8 +34,8 @@ export const whatsappLinks = pgTable(
 
 /**
  * One-time codes that link a WhatsApp number to an org. Settings shows a wa.me
- * link that pre-fills "JOIN <code>"; sending it from a phone proves the sender
- * owns that number. Each code works once and expires after a day.
+ * link that pre-fills a message with the code; sending it from a phone proves
+ * the sender owns that number. Each code works once and expires after a day.
  */
 export const whatsappJoinCodes = pgTable(
   "whatsapp_join_codes",

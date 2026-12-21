@@ -98,7 +98,7 @@ describe.skipIf(!process.env.DATABASE_URL)("handleWhatsAppMessage with real link
     await handleWhatsAppMessage(await text(ALICE, `JOIN ${code}`));
     expect(lastReply()).toMatchObject({
       to: ALICE,
-      text: expect.stringMatching(/connected to Acme Traders/),
+      text: expect.stringMatching(/You've joined \*Acme Traders\*/),
     });
     expect(runWhatsAppAgent).not.toHaveBeenCalled();
 
