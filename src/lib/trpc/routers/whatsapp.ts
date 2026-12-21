@@ -2,8 +2,9 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import QRCode from "qrcode";
 import { z } from "zod";
+import { companyPlan } from "@/lib/billing/plan";
 import { db } from "@/lib/db/client";
-import { memberships, organizations, signupRequests, users, whatsappLinks } from "@/lib/db/schema";
+import { memberships, organizations, users, whatsappLinks } from "@/lib/db/schema";
 import { normalizePhone } from "@/lib/whatsapp/invoice-sender";
 import { joinMessage, maskPhone, waJoinLink } from "@/lib/whatsapp/join-code";
 import { createJoinCode } from "@/lib/whatsapp/sender-links";
@@ -132,13 +133,7 @@ export const whatsappRouter = router({
       .from(organizations)
       .where(eq(organizations.id, ctx.orgId))
       .limit(1);
-    // The plan is on the sign-up that created the company, when there was one.
-    const [signup] = await db
-      .select({ plan: signupRequests.plan })
-      .from(signupRequests)
-      .where(eq(signupRequests.orgId, ctx.orgId))
-      .orderBy(desc(signupRequests.createdAt))
-      .limit(1);
+    const plan = await companyPlan(ctx.orgId);
     const [person] = userId
       ? await db.select({ name: users.name }).from(users).where(eq(users.id, userId)).limit(1)
       : [];
@@ -149,7 +144,7 @@ export const whatsappRouter = router({
       gstin: org?.gstin,
       city: org?.city,
       state: org?.state,
-      plan: signup?.plan,
+      plan,
     };
     const message = joinMessage(code.code, who);
     const link = waJoinLink(number, code.code, who);

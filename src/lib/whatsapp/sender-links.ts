@@ -1,8 +1,8 @@
-import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
+import { companyPlan } from "@/lib/billing/plan";
 import { db } from "@/lib/db/client";
 import {
   organizations,
-  signupRequests,
   users,
   type WhatsAppJoinCode,
   whatsappInboundMessages,
@@ -187,19 +187,13 @@ export async function redeemJoinCode(
             .where(eq(users.id, link.userId))
             .limit(1)
         : [];
-      // The plan is on the sign-up that created the company, when there was one.
-      const [signup] = await tx
-        .select({ plan: signupRequests.plan })
-        .from(signupRequests)
-        .where(eq(signupRequests.orgId, claimed.orgId))
-        .orderBy(desc(signupRequests.createdAt))
-        .limit(1);
+      const plan = await companyPlan(claimed.orgId, tx);
       return {
         ok: true,
         orgId: claimed.orgId,
         orgName: org?.name ?? "your company",
         name: person?.name ?? null,
-        plan: signup?.plan ?? null,
+        plan,
         canInvoice: claimed.canInvoice,
         relinked: existing?.orgId === claimed.orgId,
       };

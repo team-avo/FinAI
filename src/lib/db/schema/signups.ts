@@ -2,9 +2,10 @@ import { index, pgEnum, pgTable, text, timestamp, varchar } from "drizzle-orm/pg
 import { createId } from "@/lib/db/utils";
 import { invites } from "./invites";
 import { organizations } from "./orgs";
+import { signupPlanEnum } from "./plans";
 import { users } from "./users";
 
-export const signupPlanEnum = pgEnum("signup_plan", ["basic", "pro", "exclusive"]);
+export { signupPlanEnum };
 export const signupStatusEnum = pgEnum("signup_status", [
   "new",
   "contacted",

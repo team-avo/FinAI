@@ -14,8 +14,7 @@ type NavItem = { label: string; icon: typeof Building2 } & (
   | { soon: true }
 );
 
-// Sections of the portal. Analytics and Reports become links once their pages
-// exist under /admin.
+// Sections of the portal. Analytics becomes a link once its page exists under /admin.
 const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "Customers",
@@ -25,7 +24,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     section: "Insights",
     items: [
       { label: "Analytics", icon: ChartLine, soon: true },
-      { label: "Reports", icon: FileChartColumn, soon: true },
+      { label: "Reports", icon: FileChartColumn, href: "/admin/reports" },
     ],
   },
 ];
