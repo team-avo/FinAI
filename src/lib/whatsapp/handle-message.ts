@@ -25,7 +25,7 @@ import {
   resolveInvoiceApprovalById,
   resolveInvoiceRow,
 } from "./invoice-approval";
-import { parseJoinCode } from "./join-code";
+import { parseJoinCode, parseTypedJoinCode } from "./join-code";
 import {
   looksLikePassword,
   passwordCandidates,
@@ -39,13 +39,14 @@ import {
   resolveSender,
 } from "./sender-links";
 import { transcribeAudio } from "./transcribe";
+import { welcomeText } from "./welcome";
 
 /**
  * Act on one incoming WhatsApp message and reply. The webhook calls this after
  * it has answered Meta, so it can take as long as Claude and Zoho need.
  *
  * FinAI's WhatsApp number is shared by every company, so the sender's number
- * decides whose books a message reaches (whatsapp_links). "JOIN <code>" links a
+ * decides whose books a message reaches (whatsapp_links). A joining code links a
  * number; a number that isn't linked gets a short reply and nothing else.
  */
 
@@ -253,21 +254,13 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://finai-avo.vercel.app
 export function notLinkedText(): string {
   return [
     "Hi! This WhatsApp number isn't linked to FinAI, so I can't open any company's books from it.",
-    "If your company uses FinAI, ask an owner to open Settings → Integrations → Connect WhatsApp and send you a join link, then send the JOIN message it fills in.",
+    "If your company uses FinAI, send your joining code here. An owner can create one in FinAI under Settings → Integrations → Connect WhatsApp.",
     `To sign your company up, visit ${APP_URL}`,
   ].join("\n\n");
 }
 
 export function joinReplyText(result: RedeemResult): string {
-  if (result.ok) {
-    const extra = result.canInvoice
-      ? " You can also draft Zoho invoices, add clients and check your bank P&L."
-      : "";
-    const lead = result.relinked
-      ? `✅ This number's access to ${result.orgName} on FinAI is updated.`
-      : `✅ You're connected to ${result.orgName} on FinAI.`;
-    return `${lead} Send me a bill photo to record an expense, or ask about your invoices.${extra}`;
-  }
+  if (result.ok) return welcomeText({ ...result, voiceNotes: Boolean(process.env.GROQ_API_KEY) });
   switch (result.reason) {
     case "expired":
       return "That join code has expired. Ask for a new one in FinAI under Settings → Integrations → Connect WhatsApp.";
@@ -302,8 +295,10 @@ export async function handleWhatsAppMessage(message: WhatsAppInbound): Promise<v
 async function handle(message: WhatsAppInbound): Promise<void> {
   const { from, type } = message;
 
-  // "JOIN <code>" from any number links it to the code's company.
-  const joinCode = type === "text" ? parseJoinCode(message.text?.body ?? "") : null;
+  // A joining code from any number links it to the code's company: the message
+  // the join link fills in ("… My joining code is K7QW-2MHD."), or "JOIN <code>".
+  const body = type === "text" ? (message.text?.body ?? "") : "";
+  const joinCode = parseJoinCode(body);
   if (joinCode) {
     await reply(from, joinReplyText(await redeemJoinCode(from, joinCode)));
     return;
@@ -312,6 +307,12 @@ async function handle(message: WhatsAppInbound): Promise<void> {
   // Everything else needs a linked number; an unknown one reaches no org or tool.
   const sender = await resolveSender(from);
   if (!sender) {
+    // Someone not linked yet may type just the code from the screen.
+    const typed = parseTypedJoinCode(body);
+    if (typed) {
+      await reply(from, joinReplyText(await redeemJoinCode(from, typed)));
+      return;
+    }
     if (!(await hasWrittenInLastDay(from, message.id))) await reply(from, notLinkedText());
     return;
   }

@@ -71,6 +71,8 @@ describe.skipIf(!process.env.DATABASE_URL)("WhatsApp number links", () => {
       ok: true,
       orgId: ORG_A,
       orgName: "Acme Traders",
+      name: "Asha",
+      plan: null,
       canInvoice: true,
       relinked: false,
     });

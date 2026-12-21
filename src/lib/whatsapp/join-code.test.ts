@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatJoinCode,
   generateJoinCode,
   JOIN_CODE_ALPHABET,
   JOIN_CODE_LENGTH,
+  joinMessage,
   maskPhone,
   parseJoinCode,
+  parseTypedJoinCode,
   toE164,
   waJoinLink,
 } from "./join-code";
@@ -63,14 +66,35 @@ describe("generateJoinCode", () => {
     expect(codes.size).toBe(1000);
   });
 
-  it("round-trips through the JOIN message", () => {
+  it("round-trips through the join message and the old JOIN message", () => {
     const code = generateJoinCode();
+    expect(parseJoinCode(joinMessage(code, { name: "Asha Rao", orgName: "Acme" }))).toBe(code);
+    expect(parseJoinCode(joinMessage(code, { orgName: "Acme" }))).toBe(code);
     expect(parseJoinCode(`JOIN ${code}`)).toBe(code);
   });
 });
 
 describe("parseJoinCode", () => {
   it("reads the message the wa.me link pre-fills", () => {
+    expect(
+      parseJoinCode(
+        "Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.\n\nCompany: Acme Traders\nGSTIN: 09AAKCT4821M1ZT\nLocation: Noida, Uttar Pradesh\nPlan: Pro\n\nMy joining code is K7QW-2MHD.",
+      ),
+    ).toBe("K7QW2MHD");
+  });
+
+  it("reads the message even when it was edited before sending", () => {
+    for (const text of [
+      "Hello, joining code: k7qw2mhd",
+      "my join code is K7QW 2MHD thanks",
+      "Joining code K7QW-2MHD",
+      "Hi FinAI\nMy joining code is K7QW-2MHD!",
+    ]) {
+      expect(parseJoinCode(text)).toBe("K7QW2MHD");
+    }
+  });
+
+  it("still reads the JOIN message that older links pre-filled", () => {
     expect(parseJoinCode("JOIN K7QW2MHD")).toBe("K7QW2MHD");
   });
 
@@ -97,16 +121,117 @@ describe("parseJoinCode", () => {
       "JOIN K7QW2MHDX", // too long
       "JOIN K7QW2MH0", // 0 is never in a code
       "please JOIN K7QW2MHD",
+      "My joining code is K7QW-2MH0", // 0 is never in a code
+      "My joining code is K7QW-2MHDX", // too long
+      "What's the HSN code for printer toner?",
+      "The joining date is 12 Dec",
     ]) {
       expect(parseJoinCode(text)).toBeNull();
     }
   });
 });
 
+describe("parseTypedJoinCode", () => {
+  it("reads a code typed on its own", () => {
+    for (const text of ["K7QW-2MHD", "k7qw2mhd", " K7QW 2MHD ", "K7QW-2MHD."]) {
+      expect(parseTypedJoinCode(text)).toBe("K7QW2MHD");
+    }
+  });
+
+  it("ignores anything else", () => {
+    for (const text of ["", "hello", "K7QW-2MH0", "K7QW2MHDX", "code K7QW2MHD", "I paid 4500"]) {
+      expect(parseTypedJoinCode(text)).toBeNull();
+    }
+  });
+});
+
+describe("formatJoinCode", () => {
+  it("splits the code in two halves", () => {
+    expect(formatJoinCode("K7QW2MHD")).toBe("K7QW-2MHD");
+  });
+});
+
+describe("joinMessage", () => {
+  const acme = {
+    orgName: "Acme Traders",
+    gstin: "09aakct4821m1zt",
+    city: "Noida",
+    state: "Uttar Pradesh",
+    plan: "pro",
+  };
+
+  it("introduces the person, lists the company's details and plan, then gives the code", () => {
+    expect(joinMessage("K7QW2MHD", { name: "Asha Rao", ...acme })).toBe(
+      [
+        "Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.",
+        "",
+        "Company: Acme Traders",
+        "GSTIN: 09AAKCT4821M1ZT",
+        "Location: Noida, Uttar Pradesh",
+        "Plan: Pro",
+        "",
+        "My joining code is K7QW-2MHD.",
+      ].join("\n"),
+    );
+  });
+
+  it("introduces a teammate as a team member, with the same details", () => {
+    expect(joinMessage("K7QW2MHD", { name: "Ravi Kumar", teammate: true, ...acme })).toBe(
+      [
+        "Hi FinAI, I'm Ravi Kumar, a team member at Acme Traders, and I'm joining FinAI on WhatsApp as well. Here are my organization details.",
+        "",
+        "Company: Acme Traders",
+        "GSTIN: 09AAKCT4821M1ZT",
+        "Location: Noida, Uttar Pradesh",
+        "Plan: Pro",
+        "",
+        "My joining code is K7QW-2MHD.",
+      ].join("\n"),
+    );
+  });
+
+  it("leaves the name out for a teammate who isn't on FinAI", () => {
+    expect(joinMessage("K7QW2MHD", { name: null, teammate: true, ...acme })).toMatch(
+      /^Hi FinAI, I'm a team member at Acme Traders, and I'm joining FinAI on WhatsApp as well\./,
+    );
+  });
+
+  it("round-trips a teammate's message to the code", () => {
+    expect(parseJoinCode(joinMessage("K7QW2MHD", { teammate: true, ...acme }))).toBe("K7QW2MHD");
+  });
+
+  it("leaves out details FinAI doesn't have", () => {
+    expect(
+      joinMessage("K7QW2MHD", { name: "Asha Rao", orgName: "Acme Traders", plan: "trial" }),
+    ).toBe(
+      [
+        "Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.",
+        "",
+        "Company: Acme Traders",
+        "",
+        "My joining code is K7QW-2MHD.",
+      ].join("\n"),
+    );
+  });
+
+  it("keeps each detail to one short line", () => {
+    const message = joinMessage("K7QW2MHD", {
+      name: " Asha\n  Rao ",
+      orgName: "A".repeat(200),
+      city: "Noida\nSector 63",
+    });
+    expect(message).toContain("I'm Asha Rao from ");
+    expect(message).toContain("Location: Noida Sector 63");
+    expect(message).not.toContain("A".repeat(81));
+  });
+});
+
 describe("waJoinLink", () => {
-  it("opens a chat with FinAI with the JOIN message typed in", () => {
-    expect(waJoinLink("+91 98000 00000", "K7QW2MHD")).toBe(
-      "https://wa.me/919800000000?text=JOIN%20K7QW2MHD",
+  it("opens a chat with FinAI with the join message typed in", () => {
+    const link = waJoinLink("+91 98000 00000", "K7QW2MHD", { name: "Asha", orgName: "Acme" });
+    expect(link.startsWith("https://wa.me/919800000000?text=")).toBe(true);
+    expect(decodeURIComponent(link.split("?text=")[1])).toBe(
+      joinMessage("K7QW2MHD", { name: "Asha", orgName: "Acme" }),
     );
   });
 });

@@ -35,6 +35,8 @@ interface CreatedCode {
   code: string;
   expiresAt: Date;
   link: string;
+  /** What WhatsApp fills in: who they are, the company's details and plan, and the code. */
+  message: string;
   qr: string;
   canInvoice: boolean;
   forTeammate: boolean;
@@ -43,7 +45,8 @@ interface CreatedCode {
 /**
  * Settings → Integrations: link a phone to this company on FinAI's WhatsApp.
  * A one-time code goes into a wa.me link and QR code; sending the pre-filled
- * "JOIN <code>" from the phone proves it's theirs and links it.
+ * message with the code from the phone proves it's theirs and links it. The
+ * code can also be typed into the chat by hand.
  */
 export function WhatsAppConnectCard() {
   const utils = trpc.useUtils();
@@ -166,7 +169,7 @@ export function WhatsAppConnectCard() {
                 {/* biome-ignore lint/performance/noImgElement: a data: URL made on the server; next/image adds nothing */}
                 <img
                   src={created.qr}
-                  alt={`QR code that opens WhatsApp with JOIN ${created.code}`}
+                  alt="QR code that opens a WhatsApp chat with FinAI, with the joining message typed in"
                   width={160}
                   height={160}
                   className="rounded bg-white p-1"
@@ -177,9 +180,15 @@ export function WhatsAppConnectCard() {
                       ? "Send this link to your teammate. When they open it on their phone and send the message, their number is linked."
                       : "On your phone, tap the button or scan the code, then send the message WhatsApp fills in."}
                   </p>
+                  <blockquote className="whitespace-pre-line border-l-2 border-border pl-3 text-fg-muted">
+                    {created.message}
+                  </blockquote>
                   <p className="text-fg-muted">
-                    Code <span className="font-mono text-fg">{created.code}</span> · works once ·
-                    expires {new Date(created.expiresAt).toLocaleString()} ·{" "}
+                    Joining code{" "}
+                    <span className="font-mono text-fg">
+                      {created.code.slice(0, 4)}-{created.code.slice(4)}
+                    </span>{" "}
+                    · works once · expires {new Date(created.expiresAt).toLocaleString()} ·{" "}
                     {created.canInvoice ? "full access" : "expenses only"}
                   </p>
                   <div className="flex flex-wrap gap-2">

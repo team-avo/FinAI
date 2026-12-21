@@ -3,9 +3,9 @@ import { and, desc, eq } from "drizzle-orm";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
-import { memberships, users, whatsappLinks } from "@/lib/db/schema";
+import { memberships, organizations, signupRequests, users, whatsappLinks } from "@/lib/db/schema";
 import { normalizePhone } from "@/lib/whatsapp/invoice-sender";
-import { maskPhone, waJoinLink } from "@/lib/whatsapp/join-code";
+import { joinMessage, maskPhone, waJoinLink } from "@/lib/whatsapp/join-code";
 import { createJoinCode } from "@/lib/whatsapp/sender-links";
 import type { MemberRole } from "../context";
 import { protectedProcedure, router } from "../init";
@@ -14,8 +14,9 @@ import { logActivity } from "./activity";
 /**
  * Settings → Integrations → Connect WhatsApp.
  *
- * Owners and accountants can link their own number with a one-time join code
- * (a wa.me link and QR code that pre-fill "JOIN <code>" to FinAI's number) and
+ * Owners and accountants can link their own number with a one-time joining
+ * code (a wa.me link and QR code that pre-fill a short message to FinAI's
+ * number: who they are, the company's details and plan, and the code) and
  * see the org's linked numbers, masked. Owners can also make a code for a
  * teammate with the access they choose, and remove any number; an accountant
  * can remove only their own. Viewers get nothing here.
@@ -121,7 +122,37 @@ export const whatsappRouter = router({
       userId,
       canInvoice,
     });
-    const link = waJoinLink(number, code.code);
+    const [org] = await db
+      .select({
+        name: organizations.name,
+        gstin: organizations.gstin,
+        city: organizations.city,
+        state: organizations.state,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, ctx.orgId))
+      .limit(1);
+    // The plan is on the sign-up that created the company, when there was one.
+    const [signup] = await db
+      .select({ plan: signupRequests.plan })
+      .from(signupRequests)
+      .where(eq(signupRequests.orgId, ctx.orgId))
+      .orderBy(desc(signupRequests.createdAt))
+      .limit(1);
+    const [person] = userId
+      ? await db.select({ name: users.name }).from(users).where(eq(users.id, userId)).limit(1)
+      : [];
+    const who = {
+      name: person?.name,
+      teammate: input.for === "teammate",
+      orgName: org?.name ?? "",
+      gstin: org?.gstin,
+      city: org?.city,
+      state: org?.state,
+      plan: signup?.plan,
+    };
+    const message = joinMessage(code.code, who);
+    const link = waJoinLink(number, code.code, who);
     const qr = await QRCode.toDataURL(link, { margin: 1, width: 240, errorCorrectionLevel: "M" });
 
     await logActivity({
@@ -134,7 +165,7 @@ export const whatsappRouter = router({
       output: { expiresAt: code.expiresAt.toISOString() },
     }).catch(() => {});
 
-    return { code: code.code, expiresAt: code.expiresAt, link, qr, canInvoice };
+    return { code: code.code, expiresAt: code.expiresAt, link, message, qr, canInvoice };
   }),
 
   unlink: protectedProcedure
