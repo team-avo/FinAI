@@ -17,6 +17,10 @@ const redeemJoinCode = vi.hoisted(() => vi.fn());
 const hasWrittenInLastDay = vi.hoisted(() => vi.fn());
 const resolvePendingJournalByText = vi.hoisted(() => vi.fn());
 const stored = vi.hoisted(() => [] as unknown[]);
+const handleSettings = vi.hoisted(() => vi.fn());
+const sendSummaryNow = vi.hoisted(() => vi.fn());
+const startReview = vi.hoisted(() => vi.fn());
+const reviewAction = vi.hoisted(() => vi.fn());
 const history = vi.hoisted(() => ({ rows: [] as unknown[] }));
 const readStatementFile = vi.hoisted(() => vi.fn());
 const saveStatementUpload = vi.hoisted(() => vi.fn());
@@ -51,6 +55,16 @@ vi.mock("@/lib/bills/decide", () => ({
 }));
 vi.mock("./sender-links", () => ({ resolveSender, redeemJoinCode, hasWrittenInLastDay }));
 vi.mock("@/lib/journals/drafts", () => ({ resolvePendingJournalByText }));
+vi.mock("./settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./settings")>()),
+  handleSettings,
+}));
+vi.mock("@/lib/summary/daily", () => ({ sendSummaryNow }));
+vi.mock("@/lib/summary/review", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/summary/review")>()),
+  startReview,
+  reviewAction,
+}));
 vi.mock("@/lib/db/client", () => {
   const conversations = {
     from: () => conversations,
@@ -753,6 +767,81 @@ describe("handleWhatsAppMessage", () => {
     expect(sendTextMessage).toHaveBeenLastCalledWith({
       to: PARTNER,
       text: "Sorry, something went wrong on my side. Please try again in a moment.",
+    });
+  });
+
+  describe("settings and the daily summary", () => {
+    it("shows the settings when SETTINGS is typed, without the AI", async () => {
+      await handleWhatsAppMessage(text(PARTNER, "Settings"));
+      expect(handleSettings).toHaveBeenCalledWith(
+        { orgId: "org_acme", userId: "user_partner", canInvoice: true },
+        PARTNER,
+        { kind: "show" },
+      );
+      expect(runWhatsAppAgent).not.toHaveBeenCalled();
+    });
+
+    it("changes the limit from a typed line or a tapped list row", async () => {
+      await handleWhatsAppMessage(text(PARTNER, "LIMIT 15k"));
+      expect(handleSettings.mock.calls[0][2]).toEqual({ kind: "limit", limit: 15000 });
+      await handleWhatsAppMessage({
+        id: "wamid.2",
+        from: PARTNER,
+        type: "interactive",
+        interactive: { list_reply: { id: "set:time:19:00" } },
+      });
+      expect(handleSettings.mock.calls[1][2]).toEqual({ kind: "time", time: "19:00" });
+    });
+
+    it("passes a question that starts with 'summary' to the AI", async () => {
+      await handleWhatsAppMessage(text(PARTNER, "summary of last month's expenses"));
+      expect(handleSettings).not.toHaveBeenCalled();
+      expect(sendSummaryNow).not.toHaveBeenCalled();
+      expect(runWhatsAppAgent).toHaveBeenCalledOnce();
+    });
+
+    it("sends the summary now when SUMMARY is typed, only to full access", async () => {
+      await handleWhatsAppMessage(text(PARTNER, "summary"));
+      expect(sendSummaryNow).toHaveBeenCalledWith("org_acme", PARTNER);
+      await handleWhatsAppMessage(text(TEAMMATE, "summary"));
+      expect(sendSummaryNow).toHaveBeenCalledOnce();
+      expect(sendTextMessage.mock.calls.at(-1)?.[0].text).toContain("full access");
+    });
+
+    it("starts the review from the template's Review now quick reply", async () => {
+      await handleWhatsAppMessage({
+        id: "wamid.3",
+        from: PARTNER,
+        type: "button",
+        button: { payload: "summary_review", text: "Review now" },
+      });
+      expect(startReview).toHaveBeenCalledWith("org_acme", PARTNER);
+    });
+
+    it("acts on Approve / Skip on a review card", async () => {
+      await handleWhatsAppMessage({
+        id: "wamid.4",
+        from: PARTNER,
+        type: "interactive",
+        interactive: { button_reply: { id: "rv:a:ap1" } },
+      });
+      expect(reviewAction).toHaveBeenCalledWith({
+        orgId: "org_acme",
+        from: PARTNER,
+        action: "approve",
+        approvalId: "ap1",
+      });
+    });
+
+    it("doesn't let a number without full access approve from a review card", async () => {
+      await handleWhatsAppMessage({
+        id: "wamid.5",
+        from: TEAMMATE,
+        type: "interactive",
+        interactive: { button_reply: { id: "rv:a:ap1" } },
+      });
+      expect(reviewAction).not.toHaveBeenCalled();
+      expect(sendTextMessage.mock.calls[0][0].text).toContain("not set up");
     });
   });
 });

@@ -202,6 +202,78 @@ export async function sendImage({ to, mediaId, caption }: WAImageMessage) {
   });
 }
 
+/** One row of a list message. The `id` comes back in `interactive.list_reply` when picked. */
+export interface WAListRow {
+  /** ≤200 chars. */
+  id: string;
+  /** ≤24 chars. */
+  title: string;
+  /** ≤72 chars. */
+  description?: string;
+}
+
+export interface WAListMessage {
+  to: string;
+  /** ≤1024 chars. */
+  body: string;
+  /** The label of the button that opens the list (≤20 chars). */
+  button: string;
+  /** 1–10 rows in all, across the sections. A section title is ≤24 chars. */
+  sections: { title?: string; rows: WAListRow[] }[];
+  header?: string;
+  footer?: string;
+}
+
+/**
+ * Send a list message: a button that opens a list of up to 10 choices. Used
+ * where three reply buttons aren't enough (picking a time or an amount).
+ */
+export async function sendListMessage({
+  to,
+  body,
+  button,
+  sections,
+  header,
+  footer,
+}: WAListMessage) {
+  const rows = sections.flatMap((s) => s.rows);
+  if (rows.length < 1 || rows.length > 10) {
+    throw new Error(`WhatsApp list rows must be 1–10 (got ${rows.length}).`);
+  }
+  if (button.length > 20) throw new Error(`WhatsApp list button too long (≤20): "${button}".`);
+  for (const r of rows) {
+    if (r.title.length > 24)
+      throw new Error(`WhatsApp list row title too long (≤24): "${r.title}".`);
+    if ((r.description?.length ?? 0) > 72) {
+      throw new Error(`WhatsApp list row description too long (≤72): "${r.description}".`);
+    }
+  }
+
+  return waFetch(`/${PHONE_ID}/messages`, {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "interactive",
+    interactive: {
+      type: "list",
+      ...(header ? { header: { type: "text", text: header } } : {}),
+      body: { text: body },
+      ...(footer ? { footer: { text: footer } } : {}),
+      action: {
+        button,
+        sections: sections.map((s) => ({
+          ...(s.title ? { title: s.title } : {}),
+          rows: s.rows.map((r) => ({
+            id: r.id,
+            title: r.title,
+            ...(r.description ? { description: r.description } : {}),
+          })),
+        })),
+      },
+    },
+  });
+}
+
 /**
  * Send an interactive message with up to 3 reply buttons (e.g. Approve / Reject).
  * When the user taps one, the webhook receives an `interactive.button_reply`

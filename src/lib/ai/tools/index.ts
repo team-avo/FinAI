@@ -25,6 +25,7 @@ import {
   vendorCategories,
 } from "@/lib/db/schema";
 import { createId } from "@/lib/db/utils";
+import { getApprovalLimit, needsApproval, rupees } from "@/lib/settings/approval-limit";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { formatINR } from "@/lib/utils";
 
@@ -98,10 +99,6 @@ const getRecentInvoicesParams = z.object({
   limit: z.number().describe("Number of invoices to return"),
   status: z.string().optional(),
 });
-
-// Expenses at/above this total, or flagged low-confidence, are routed to the
-// approval queue instead of posting straight to the ledger.
-const APPROVAL_THRESHOLD_INR = 5000;
 
 type RecordExpenseInput = z.infer<typeof recordExpenseParams>;
 
@@ -200,9 +197,10 @@ export async function postExpenseRecord(
 }
 
 /**
- * Routing wrapper used as the recordExpense tool. Large (≥ ₹5,000) or
- * low-confidence captures are queued for human review; everything else posts
- * immediately. Applies on both web chat and WhatsApp (the channel is recorded
+ * Routing wrapper used as the recordExpense tool. Captures at or above the
+ * company's approval limit (src/lib/settings/approval-limit.ts; ₹5,000 until
+ * it picks one, every capture when it's 0) or low-confidence ones are queued
+ * for human review; everything else posts immediately. Applies on both web chat and WhatsApp (the channel is recorded
  * on the approval). GST is validated up front and throws on an unreconcilable
  * split either way.
  */
@@ -210,7 +208,7 @@ export function buildRecordExpense(channel: "web" | "whatsapp", orgId: string) {
   const actor = channel === "whatsapp" ? "ai_whatsapp" : "ai_web";
   return tool({
     description:
-      "Record a business expense. Amounts ≥ ₹5,000 or low-confidence captures are queued for human review before they post.",
+      "Record a business expense. Amounts at or above the company's approval limit, or low-confidence captures, are queued for human review before they post; smaller ones post straight away.",
     inputSchema: recordExpenseParams,
     execute: async (input: RecordExpenseInput) => {
       const gst = normalizeExpenseGst({
@@ -222,7 +220,9 @@ export function buildRecordExpense(channel: "web" | "whatsapp", orgId: string) {
       const totalAmount = Math.round((input.amount + gst.taxAmount) * 100) / 100;
 
       const lowConfidence = input.confidence === "low";
-      if (totalAmount >= APPROVAL_THRESHOLD_INR || lowConfidence) {
+      const limit = await getApprovalLimit(orgId);
+      const overLimit = needsApproval(totalAmount, limit);
+      if (overLimit || lowConfidence) {
         const approval = await enqueueApproval({
           orgId: orgId,
           type: "expense_record",
@@ -254,8 +254,11 @@ export function buildRecordExpense(channel: "web" | "whatsapp", orgId: string) {
           output: { approvalId: approval.id },
         }).catch(() => {});
 
-        const reason =
-          totalAmount >= APPROVAL_THRESHOLD_INR ? "it's above ₹5,000" : "it needs a quick check";
+        const reason = !overLimit
+          ? "it needs a quick check"
+          : limit <= 0
+            ? "every expense needs a yes"
+            : `it's ${rupees(limit)} or more, your approval limit`;
         return `Expense of ${formatINR(totalAmount)}${input.vendorName ? ` from ${input.vendorName}` : ""} queued for review (${reason}). It'll post once approved.`;
       }
 

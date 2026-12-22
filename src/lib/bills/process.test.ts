@@ -49,6 +49,7 @@ const notify = vi.hoisted(() => ({
 const readPurchaseInvoice = vi.hoisted(() => vi.fn());
 const enqueueApproval = vi.hoisted(() => vi.fn());
 const logActivity = vi.hoisted(() => vi.fn());
+const autoRecordBill = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/db/client", () => ({ db: dbMock.db }));
 vi.mock("./notify", () => notify);
@@ -61,6 +62,10 @@ vi.mock("@/lib/trpc/routers/activity", () => ({ logActivity }));
 vi.mock("@/lib/zoho/auth", () => ({ findConnectionForUserOrg: async () => null }));
 vi.mock("@/lib/zoho/bills", () => ({ listZohoAccounts: vi.fn() }));
 vi.mock("@/lib/email/inbound", () => ({}));
+vi.mock("./decide", () => ({
+  autoRecordBill,
+  recordedText: (r: { billNumber: string }) => `✅ Added bill ${r.billNumber}.`,
+}));
 
 const { processBillEmail } = await import("./inbound");
 
@@ -110,6 +115,7 @@ const email = (source: "forward" | "gmail") => ({
 });
 
 let duplicates: unknown[] = [];
+let approvalLimit: number | null = null;
 const statuses = () =>
   dbMock.m.updates.filter((u) => u.table === inboundBillEmails).map((u) => u.set.status);
 
@@ -117,9 +123,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   dbMock.m.updates = [];
   duplicates = [];
+  approvalLimit = null;
   dbMock.m.resolve = (q) => {
     if (q.op === "select" && q.table === organizations)
-      return [{ gstin: OURS, stateCode: "27", state: null }];
+      return [{ gstin: OURS, stateCode: "27", state: null, limit: approvalLimit }];
     if (q.op === "select" && q.table === approvalQueue) return duplicates;
     return [];
   };
@@ -187,5 +194,49 @@ describe("processBillEmail", () => {
     await processBillEmail(email("gmail"));
     expect(statuses()).toEqual(["needs_manual"]);
     expect(notify.sendBillNote.mock.calls[0][1]).toContain("found in owner@gmail.com's Gmail");
+  });
+
+  it("adds a bill under the company's limit without asking, and says so", async () => {
+    readPurchaseInvoice.mockResolvedValue(invoice);
+    approvalLimit = 15000;
+    autoRecordBill.mockResolvedValue({ billNumber: "INV-221" });
+    await processBillEmail(email("forward"));
+    expect(autoRecordBill).toHaveBeenCalledWith({ id: "ap1" }, 15000);
+    expect(notify.sendBillAlert).not.toHaveBeenCalled();
+    expect(notify.sendBillNote.mock.calls[0][1]).toContain("under your ₹15,000 approval limit");
+    expect(logActivity.mock.calls[0][0].output).toMatchObject({ autoApproved: true });
+  });
+
+  it("asks as usual when a bill is at or over the limit", async () => {
+    readPurchaseInvoice.mockResolvedValue(invoice);
+    approvalLimit = 11800;
+    await processBillEmail(email("forward"));
+    expect(autoRecordBill).not.toHaveBeenCalled();
+    expect(notify.sendBillAlert).toHaveBeenCalledOnce();
+  });
+
+  it("asks about every bill when the limit is 0", async () => {
+    readPurchaseInvoice.mockResolvedValue({ ...invoice, total: 50 });
+    approvalLimit = 0;
+    await processBillEmail(email("forward"));
+    expect(autoRecordBill).not.toHaveBeenCalled();
+    expect(notify.sendBillAlert).toHaveBeenCalledOnce();
+  });
+
+  it("asks about a bill under the limit when something on it looks off", async () => {
+    readPurchaseInvoice.mockResolvedValue({ ...invoice, invoiceNumber: null });
+    approvalLimit = 50000;
+    await processBillEmail(email("forward"));
+    expect(autoRecordBill).not.toHaveBeenCalled();
+    expect(notify.sendBillAlert).toHaveBeenCalledOnce();
+  });
+
+  it("falls back to asking when a bill under the limit can't be added", async () => {
+    readPurchaseInvoice.mockResolvedValue(invoice);
+    approvalLimit = 50000;
+    autoRecordBill.mockResolvedValue(null);
+    await processBillEmail(email("forward"));
+    expect(autoRecordBill).toHaveBeenCalledOnce();
+    expect(notify.sendBillAlert).toHaveBeenCalledOnce();
   });
 });

@@ -28,6 +28,16 @@ export const whatsappLinks = pgTable(
     linkedAt: timestamp("linked_at").notNull().defaultNow(),
     /** Who made the link: the user id that created the join code, or "script:…". */
     linkedBy: text("linked_by"),
+    /**
+     * When the daily summary comes, as "HH:MM" India time on the half hour.
+     * Null means the default (src/lib/settings/summary-time.ts). Only numbers
+     * with full access get the summary.
+     */
+    summaryTime: varchar("summary_time", { length: 5 }),
+    /** The number turned the daily summary off. */
+    summaryOff: boolean("summary_off").notNull().default(false),
+    /** India date ("YYYY-MM-DD") of the last daily summary, so one goes out a day. */
+    summarySentOn: varchar("summary_sent_on", { length: 10 }),
   },
   (t) => [index("whatsapp_links_org_idx").on(t.orgId)],
 );
