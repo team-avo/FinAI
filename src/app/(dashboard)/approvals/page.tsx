@@ -37,7 +37,7 @@ const TYPE_LABELS: Record<string, string> = {
   invoice_send: "Invoice send",
   bill_record: "Vendor invoice (email)",
   journal_entry: "Journal entry",
-  expense_record: "Expense record",
+  expense_record: "Purchase",
   large_categorize: "Large expense",
 };
 
@@ -66,6 +66,8 @@ function PayloadSummary({
     const total = payload.totalAmount as number | undefined;
     const vendor = payload.vendorName as string | undefined;
     const category = payload.categoryDescription as string | undefined;
+    const paidFrom = payload.paidThroughName as string | undefined;
+    const number = payload.vendorInvoiceNumber as string | undefined;
     return (
       <div className="text-[12px] text-fg-muted mt-1 space-y-0.5">
         {vendor && (
@@ -75,12 +77,29 @@ function PayloadSummary({
         )}
         {category && (
           <p>
-            Category: <span className="text-fg">{category}</span>
+            For: <span className="text-fg">{category}</span>
+          </p>
+        )}
+        {number && (
+          <p>
+            Bill: <span className="text-fg">{number}</span>
           </p>
         )}
         {total != null && (
           <p>
             Amount: <span className="text-fg font-semibold">{formatINR(total)}</span>
+          </p>
+        )}
+        {paidFrom && (
+          <p>
+            Paid from: <span className="text-fg">{paidFrom}</span>
+          </p>
+        )}
+        {pending && (
+          <p className="text-fg-subtle">
+            {paidFrom
+              ? "Approving adds it to Zoho Books as an expense."
+              : "Sent before FinAI asked which account paid. If your books are in Zoho, reject it and send it again on WhatsApp, saying which account paid."}
           </p>
         )}
       </div>

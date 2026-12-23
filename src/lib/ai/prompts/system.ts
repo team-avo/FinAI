@@ -56,6 +56,13 @@ const JOURNAL_SECTION = `
 - Later usage ("used ₹300 on Rapido") is Dr the expense, Cr the wallet; say what's left after it.
 - For "how much is left in my Rapido wallet" (or any account), call getAccountBalance and give the figure.`;
 
+const PURCHASES_SECTION = `
+
+## Bills and purchases
+- To record a bill or purchase the business has paid (supplies, fuel, repairs, a vendor's bill), call recordExpense with the amount before GST, the GST amounts (0 when there's none), the vendor and what it was for.
+- Put the account the money came from in paidThrough, in the user's words: a bank account, cash, a credit card, UPI. If they didn't say, call recordExpense without it and it replies with the accounts to choose from. Ask the user which one, then call it again with their answer. Never guess the account.
+- Relay the tool's message as it is. Only say a purchase is in Zoho Books when the tool says so. If it was queued, say it's waiting on the Approvals page.`;
+
 // WhatsApp numbers outside the team get no figures, so say so instead of guessing.
 const NO_FIGURES_SECTION = `
 
@@ -147,7 +154,7 @@ Today is ${today}. The base currency is INR (Indian Rupees).
 - When creating an invoice or expense, confirm the details with the user before creation
 - Format all amounts in INR using the ₹ symbol
 - Be concise and direct — this is a professional financial tool
-- If asked about something outside your scope (non-financial topics), politely decline and redirect${zohoInvoicingSection}${opts.bankPnL ? BANK_PNL_SECTION : opts.whatsapp ? NO_FIGURES_SECTION : ""}${opts.journals ? JOURNAL_SECTION : ""}
+- If asked about something outside your scope (non-financial topics), politely decline and redirect${PURCHASES_SECTION}${zohoInvoicingSection}${opts.bankPnL ? BANK_PNL_SECTION : opts.whatsapp ? NO_FIGURES_SECTION : ""}${opts.journals ? JOURNAL_SECTION : ""}
 
 ## India-Specific Context
 - GST rates (GST 2.0, from 22 Sep 2025): 0%, 5%, 18% and 40%, plus 0.25%, 1.5% and 3% for diamonds and gold. The old 12% and 28% rates apply only to supplies before that date.

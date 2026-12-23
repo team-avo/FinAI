@@ -100,6 +100,13 @@ export function describeActivity(e: ActivityEntry): ActivityLine {
         join(str(input.vendorName), money(input.amount)),
         "bill",
       );
+    case "tool:recordExpense:zoho":
+      return line(
+        "bill",
+        "Added an expense to Zoho Books",
+        join(str(input.vendorName), money(output.total)),
+        "bill",
+      );
     case "tool:recordExpense:queued":
       return line(
         "bill",

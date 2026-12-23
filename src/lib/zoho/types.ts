@@ -95,6 +95,7 @@ export interface ZohoExpense {
   is_billable?: boolean;
   customer_name?: string;
   paid_through_account_name?: string;
+  sub_total?: number;
 }
 
 export interface ZohoBill {

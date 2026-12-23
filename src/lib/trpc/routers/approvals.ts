@@ -113,8 +113,8 @@ export const approvalsRouter = router({
     )
     .query(async ({ ctx, input }) => {
       // V1-only: the Approvals surface shows invoice drafts, vendor invoices
-      // forwarded by email and journal entries drafted on WhatsApp. Legacy approval types (receipt_categorize /
-      // expense_record / large_categorize) are never surfaced here.
+      // forwarded by email, journal entries and purchases sent in chat. Legacy
+      // approval types (receipt_categorize / large_categorize) are never surfaced here.
       const conditions = [
         eq(approvalQueue.orgId, ctx.orgId),
         inArray(approvalQueue.type, APPROVALS_PAGE_TYPES),

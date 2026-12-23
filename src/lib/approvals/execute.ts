@@ -23,6 +23,9 @@ const expensePayloadSchema = z.object({
   vendorInvoiceNumber: z.string().optional(),
   invoiceDate: z.string().optional(),
   notes: z.string().optional(),
+  /** The account it was paid from in Zoho Books, settled before it was queued. */
+  paidThroughAccountId: z.string().optional(),
+  paidThroughName: z.string().optional(),
 });
 
 // Shape of an "invoice_send" approval payload (written by the draftZohoInvoice
@@ -66,7 +69,11 @@ export async function executeApproval(row: ApprovalRow): Promise<unknown> {
   if (row.type === "expense_record") {
     const parsed = expensePayloadSchema.parse(row.payload);
     // Post-only primitive (no routing) so approving never re-queues the item.
-    return postExpenseRecord(parsed, row.orgId);
+    return postExpenseRecord(
+      parsed,
+      row.orgId,
+      row.sourceChannel === "whatsapp" ? "ai_whatsapp" : "ai_web",
+    );
   }
 
   if (row.type === "invoice_send") {
