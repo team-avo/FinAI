@@ -61,7 +61,7 @@ const field =
   "h-9 w-full rounded-lg border border-border bg-bg-elevated px-3 text-[13px] text-fg placeholder:text-fg-subtle focus:border-brand/60 disabled:opacity-60";
 
 let lineCount = 0;
-const newLine = (): FormLine => ({
+export const newLine = (): FormLine => ({
   key: `l${++lineCount}`,
   account: "",
   newKind: null,
@@ -294,7 +294,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function LinesEditor({
+/** The journal's lines: accounts, descriptions, debits and credits, with totals. */
+export function LinesEditor({
   lines,
   accounts,
   postsTo,

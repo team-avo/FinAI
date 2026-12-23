@@ -9,9 +9,20 @@ import {
 import { resolveInvoiceEdit } from "@/lib/approvals/invoice-edit";
 import { APPROVALS_PAGE_TYPES } from "@/lib/approvals/page-types";
 import { isAlreadySent } from "@/lib/approvals/send-invoice";
+import { applyBillEdit, billEditSchema } from "@/lib/bills/edit";
+import type { BillPayload } from "@/lib/bills/payload";
+import { parseBillPayload } from "@/lib/bills/record";
 import { db } from "@/lib/db/client";
-import { approvalQueue } from "@/lib/db/schema";
-import { markJournalPosted, type PostedJournal } from "@/lib/journals/drafts";
+import { approvalQueue, organizations } from "@/lib/db/schema";
+import {
+  journalDraftInput,
+  type JournalPayload,
+  journalPayload,
+  markJournalPosted,
+  matchJournal,
+  type PostedJournal,
+} from "@/lib/journals/drafts";
+import { ledgerForDraft } from "@/lib/journals/ledger";
 import { getFreshConnection } from "@/lib/zoho/auth";
 import { chooseGstTax } from "@/lib/zoho/gst";
 import {
@@ -28,6 +39,62 @@ import { logActivity } from "./activity";
 // Execution lives in @/lib/approvals/execute so the WhatsApp approval resolver
 // and this router act on a queued item identically. The approve mutation only
 // claims rows whose orgId matches ctx.orgId, keeping org consistent.
+
+type ApprovalRow = typeof approvalQueue.$inferSelect;
+
+/** How the page names each kind of draft, and what approving it does. */
+const DRAFT_WORDS: Record<string, { name: string; notDone: string; check: string }> = {
+  invoice_send: { name: "invoice", notDone: "it wasn't sent", check: "the updated PDF" },
+  journal_entry: { name: "journal entry", notDone: "it wasn't posted", check: "the entry" },
+  bill_record: { name: "bill", notDone: "it wasn't added to Zoho", check: "the bill" },
+};
+
+const editedOf = (payload: unknown) =>
+  (payload as { lastEditedAt?: string } | null)?.lastEditedAt ?? "";
+
+/** A pending draft of this org, to edit. */
+async function pendingDraft(orgId: string, id: string, type: string): Promise<ApprovalRow> {
+  const [row] = await db
+    .select()
+    .from(approvalQueue)
+    .where(
+      and(
+        eq(approvalQueue.id, id),
+        eq(approvalQueue.orgId, orgId),
+        eq(approvalQueue.status, "pending"),
+      ),
+    )
+    .limit(1);
+  const words = DRAFT_WORDS[type];
+  if (!row) throw new Error(`This ${words.name} is no longer pending, so it can't be edited.`);
+  if (row.type !== type) throw new Error(`This isn't a ${words.name}.`);
+  return row;
+}
+
+/**
+ * Save an edited draft, only if nobody approved, rejected or edited it since it
+ * was read, so one person's edit never quietly replaces another's.
+ */
+async function saveDraft(row: ApprovalRow, payload: Record<string, unknown>) {
+  const [saved] = await db
+    .update(approvalQueue)
+    .set({ payload: { ...payload, lastEditedAt: new Date().toISOString() } as never })
+    .where(
+      and(
+        eq(approvalQueue.id, row.id),
+        eq(approvalQueue.orgId, row.orgId),
+        eq(approvalQueue.status, "pending"),
+        sql`coalesce(${approvalQueue.payload}->>'lastEditedAt', '') = ${editedOf(row.payload)}`,
+      ),
+    )
+    .returning();
+  if (!saved) {
+    throw new Error(
+      `Someone else approved, rejected or changed this ${DRAFT_WORDS[row.type].name} while you were editing. Cancel to see the latest version.`,
+    );
+  }
+  return saved;
+}
 
 export const approvalsRouter = router({
   list: protectedProcedure
@@ -47,7 +114,10 @@ export const approvalsRouter = router({
         eq(approvalQueue.orgId, ctx.orgId),
         inArray(approvalQueue.type, APPROVALS_PAGE_TYPES),
       ];
-      if (input?.status && input.status !== "all") {
+      if (input?.status === "approved") {
+        // Approved after an edit made in the approve call itself: still approved.
+        conditions.push(inArray(approvalQueue.status, ["approved", "edited"]));
+      } else if (input?.status && input.status !== "all") {
         conditions.push(eq(approvalQueue.status, input.status));
       }
       return db
@@ -84,9 +154,9 @@ export const approvalsRouter = router({
         id: z.string(),
         editedPayload: z.record(z.string(), z.unknown()).optional(),
         /**
-         * The `lastEditedAt` of the invoice the approver was looking at ("" if it
+         * The `lastEditedAt` of the draft the approver was looking at ("" if it
          * was never edited). When given, a newer edit blocks the approval, so
-         * nobody can send a version they haven't seen.
+         * nobody can send or post a version they haven't seen.
          */
         seenEditedAt: z.string().optional(),
       }),
@@ -125,8 +195,9 @@ export const approvalsRouter = router({
           .where(and(eq(approvalQueue.id, input.id), eq(approvalQueue.orgId, ctx.orgId)));
         if (!existing) throw new Error("Approval not found");
         if (existing.status === "pending") {
+          const words = DRAFT_WORDS[existing.type] ?? DRAFT_WORDS.invoice_send;
           throw new Error(
-            "This invoice was edited after you opened it, so it wasn't sent. Check the updated PDF, then approve again.",
+            `This ${words.name} was edited after you opened it, so ${words.notDone}. Check ${words.check}, then approve again.`,
           );
         }
         return { ...existing, posted: null };
@@ -364,5 +435,88 @@ export const approvalsRouter = router({
       }).catch(() => {});
 
       return saved;
+    }),
+
+  /**
+   * Edit a journal entry waiting for approval: its date, narration, reference
+   * and lines. The entry is checked and its accounts matched exactly as a new
+   * draft is, in the books it was drafted for, then saved in place, so Approve
+   * here or a YES on WhatsApp posts the edited version.
+   */
+  editJournal: protectedProcedure
+    .input(z.object({ id: z.string(), entry: journalDraftInput }))
+    .mutation(async ({ ctx, input }) => {
+      const row = await pendingDraft(ctx.orgId, input.id, "journal_entry");
+      const current = journalPayload.parse(row.payload);
+      const ledger = await ledgerForDraft(ctx.orgId, current);
+      const matched = await matchJournal(ledger, input.entry);
+      if (matched.status !== "matched") return matched;
+
+      const edited: JournalPayload = {
+        ...current,
+        date: input.entry.date ?? current.date,
+        narration: input.entry.narration.trim(),
+        reference: input.entry.reference?.trim() || undefined,
+        lines: matched.lines,
+      };
+      await saveDraft(row, { ...(row.payload as Record<string, unknown>), ...edited });
+
+      await logActivity({
+        orgId: ctx.orgId,
+        actor: `user:${ctx.userId}`,
+        action: "approval:journal_edited",
+        entityType: "approval",
+        entityRef: input.id,
+        input: { narration: edited.narration, lines: edited.lines.length },
+        output: { postsTo: ledger.label },
+      }).catch(() => {});
+
+      return { status: "saved" as const, warnings: matched.warnings };
+    }),
+
+  /**
+   * Correct a vendor invoice forwarded by email before it goes into Zoho as a
+   * bill: the vendor, its GSTIN, the invoice number and dates, the expense
+   * account and the items. GST and the total are worked out again when the
+   * items change, and the invoice's checks run again.
+   */
+  editBill: protectedProcedure
+    .input(z.object({ id: z.string(), invoice: billEditSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const row = await pendingDraft(ctx.orgId, input.id, "bill_record");
+      const current = parseBillPayload(row);
+      const [org] = await db
+        .select({
+          gstin: organizations.gstin,
+          stateCode: organizations.stateCode,
+          state: organizations.state,
+        })
+        .from(organizations)
+        .where(eq(organizations.id, ctx.orgId))
+        .limit(1);
+      const { invoice, check } = applyBillEdit(current.invoice, input.invoice, {
+        gstin: org?.gstin,
+        state: org?.stateCode ?? org?.state,
+      });
+      if (check.blocking.length) throw new Error(check.blocking.join(" "));
+
+      const edited: Partial<BillPayload> = {
+        invoice,
+        warnings: check.warnings,
+        interState: check.interState,
+      };
+      await saveDraft(row, { ...(row.payload as Record<string, unknown>), ...edited });
+
+      await logActivity({
+        orgId: ctx.orgId,
+        actor: `user:${ctx.userId}`,
+        action: "approval:bill_edited",
+        entityType: "approval",
+        entityRef: input.id,
+        input: { vendorName: invoice.vendorName, invoiceNumber: invoice.invoiceNumber },
+        output: { total: invoice.total, warnings: check.warnings.length },
+      }).catch(() => {});
+
+      return { warnings: check.warnings, total: invoice.total };
     }),
 });

@@ -59,7 +59,7 @@ export type PurchaseInvoice = z.infer<typeof purchaseInvoiceSchema>;
 export type InvoiceLine = PurchaseInvoice["lines"][number];
 
 /** GST rates in use in India (GST 2.0 kept 0.25 % and 3 %; 12 % and 28 % are on older invoices). */
-const GST_RATES = [0, 0.25, 3, 5, 12, 18, 28, 40];
+export const GST_RATES = [0, 0.25, 3, 5, 12, 18, 28, 40];
 
 const paise = (n: number) => Math.round(n * 100);
 const squash = (v: string | null) => v?.replace(/[\s-]/g, "").toUpperCase() || null;

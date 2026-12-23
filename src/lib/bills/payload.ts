@@ -23,6 +23,8 @@ export const billPayloadSchema = z.object({
   invoice: purchaseInvoiceSchema,
   warnings: z.array(z.string()),
   interState: z.boolean().nullable(),
+  /** When it was last corrected on the Approvals page; Approve there checks it. */
+  lastEditedAt: z.string().optional(),
 });
 
 export type BillPayload = z.infer<typeof billPayloadSchema>;
