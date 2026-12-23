@@ -1,5 +1,6 @@
 import { jsonb, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { createId } from "@/lib/db/utils";
+import { signupPlanEnum } from "./plans";
 
 export const organizations = pgTable("organizations", {
   id: text("id").primaryKey().$defaultFn(createId),
@@ -21,6 +22,12 @@ export const organizations = pgTable("organizations", {
    * Settings → Tax Rates. Null until someone answers. See src/lib/gst-rates.ts.
    */
   gstRates: jsonb("gst_rates").$type<number[]>(),
+  /**
+   * The company's FinAI plan. Set from the sign-up when it's approved, and by
+   * the FinAI team in the super-admin portal. Null for companies made before
+   * plans were stored here: their sign-up's plan applies (see companyPlan).
+   */
+  plan: signupPlanEnum("plan"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

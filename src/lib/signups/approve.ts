@@ -60,6 +60,7 @@ export async function approveSignup(signupId: string, adminUserId: string) {
         pincode: s.pincode,
         phone: s.phone,
         email: s.email,
+        plan: s.plan,
       })
       .returning({ id: organizations.id });
 

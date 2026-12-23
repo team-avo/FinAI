@@ -1,0 +1,362 @@
+/* Super-admin reports. Builds on admin.module.css: the colour variables come
+   from its .portal, and tiles, tables and the drawer use its classes. */
+
+.tGreen {
+  --tone: var(--green);
+}
+.tBlue {
+  --tone: var(--blue);
+}
+.tAmber {
+  --tone: var(--amber);
+}
+.tFg {
+  --tone: var(--fg);
+}
+
+/* ───────── period picker ───────── */
+
+.periodBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepLabel {
+  display: grid;
+  min-width: 190px;
+  padding: 0 6px;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.stepLabel b {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.stepLabel small {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+/* ───────── notice ───────── */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, var(--line));
+  background: color-mix(in srgb, var(--amber) 7%, transparent);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--amber);
+}
+
+.notice b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* ───────── tiles ───────── */
+
+.tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tileStatic {
+  cursor: default;
+}
+
+.tileStatic:hover {
+  translate: none;
+  border-color: var(--line);
+}
+
+.foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.up {
+  color: var(--green);
+}
+
+.down {
+  color: var(--rose);
+}
+
+/* ₹XX until payments are connected. */
+.xx {
+  color: var(--faint);
+  letter-spacing: 0.04em;
+}
+
+/* ───────── toolbar ───────── */
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Refresh and Export stay side by side next to the title. */
+.headTools {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.companyCell {
+  min-width: 230px;
+}
+
+.select {
+  height: 40px;
+  padding: 0 34px 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line-2);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238696a0' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 12px center,
+    var(--ink);
+  font: 600 13px var(--sans);
+  color: var(--fg);
+  appearance: none;
+  cursor: pointer;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line-2);
+  background: var(--ink);
+  font: 600 13px var(--sans);
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover {
+  color: var(--fg);
+}
+
+.chipOn {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 55%, transparent);
+  background: color-mix(in srgb, var(--green) 9%, var(--ink));
+}
+
+/* ───────── table ───────── */
+
+.sortBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sortBtn:hover,
+.sortOn {
+  color: var(--fg);
+}
+
+.sortBtn svg {
+  opacity: 0.55;
+}
+
+.sortOn svg {
+  opacity: 1;
+  color: var(--green);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.newTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font: 600 9.5px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+  color: var(--green);
+  background: rgba(37, 211, 102, 0.1);
+  border: 1px solid rgba(37, 211, 102, 0.28);
+}
+
+.noPlan {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.totalRow td {
+  font-weight: 700;
+  background: var(--raise);
+}
+
+/* ───────── drawer ───────── */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--raise);
+}
+
+.stat small {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.stat b {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.months li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.months li span:first-child {
+  color: var(--muted);
+}
+
+.planForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+.list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.list li:last-child {
+  border-bottom: 0;
+}
+
+.list small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+.role {
+  font: 600 10.5px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.paid {
+  color: var(--green);
+}
+
+.refunded {
+  color: var(--amber);
+}
+
+.failed {
+  color: var(--rose);
+}
+
+@media (max-width: 1100px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .stepLabel {
+    min-width: 0;
+    flex: 1;
+  }
+  .months {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

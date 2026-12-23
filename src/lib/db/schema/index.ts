@@ -20,3 +20,4 @@ export * from "./whatsapp";
 export * from "./zoho";
 export * from "./platform-admins";
 export * from "./signups";
+export * from "./billing";

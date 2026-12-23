@@ -13,6 +13,14 @@ import {
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
+import { PERIOD_KINDS, periodFor } from "@/lib/admin/periods";
+import {
+  companyDetail,
+  companyRows,
+  paymentsLive,
+  setCompanyPlan,
+  totalRevenue,
+} from "@/lib/admin/reports";
 import { isSuperAdmin } from "@/lib/auth/super-admin";
 import { db } from "@/lib/db/client";
 import { invites, signupRequests, users } from "@/lib/db/schema";
@@ -23,7 +31,7 @@ import { publicProcedure, router } from "../init";
 /**
  * The FinAI super-admin portal (/admin). Everything here is for the FinAI team
  * only and spans every customer, so it never uses the caller's org.
- * Analytics and reports are meant to join this router as their own sections.
+ * Analytics is meant to join this router as its own section.
  */
 
 /** Super admins only, checked on every call. */
@@ -165,10 +173,63 @@ const signupsRouter = router({
     .mutation(({ input }) => approvalLink(input.id)),
 });
 
+/** A reporting period: this month / quarter / half / year, or one before it. */
+const periodInput = z.object({
+  kind: z.enum(PERIOD_KINDS).default("month"),
+  /** 0 is the current period; -1 the one before. Up to 20 years back. */
+  offset: z.number().int().min(-240).max(0).default(0),
+});
+
+const reportsRouter = router({
+  /**
+   * Every customer company, with its revenue in the period, plus the period's
+   * total for the one before it. Revenue is "not live" until the first payment
+   * is recorded; the portal shows ₹XX until then.
+   */
+  companies: adminProcedure.input(periodInput).query(async ({ input }) => {
+    const period = periodFor(input.kind, input.offset);
+    const previous = input.kind === "all" ? null : periodFor(input.kind, input.offset - 1);
+    const [rows, live, previousRevenue] = await Promise.all([
+      companyRows(period),
+      paymentsLive(),
+      previous ? totalRevenue(previous) : null,
+    ]);
+    return {
+      period,
+      previous: previous && { label: previous.label, revenue: previousRevenue ?? 0 },
+      paymentsLive: live,
+      rows,
+    };
+  }),
+
+  /** One company in full, with its revenue in the period and this financial year. */
+  company: adminProcedure
+    .input(periodInput.extend({ orgId: z.string().min(1).max(64) }))
+    .query(async ({ input }) => {
+      const period = periodFor(input.kind, input.offset);
+      const detail = await companyDetail(input.orgId, period, periodFor("year"));
+      if (!detail) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "That company no longer exists." });
+      }
+      return { ...detail, period, paymentsLive: await paymentsLive() };
+    }),
+
+  /** Change a company's plan, or clear it to fall back to its sign-up's. */
+  setPlan: adminProcedure
+    .input(z.object({ orgId: z.string().min(1).max(64), plan: z.enum(PLAN_IDS).nullable() }))
+    .mutation(async ({ input }) => {
+      if (!(await setCompanyPlan(input.orgId, input.plan))) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "That company no longer exists." });
+      }
+      return { orgId: input.orgId, plan: input.plan };
+    }),
+});
+
 export const adminRouter = router({
   /** Lets the app show its "Super admin" link only to super admins. */
   access: publicProcedure.query(async ({ ctx }) => ({
     isSuperAdmin: ctx.userId ? await isSuperAdmin(ctx.userId) : false,
   })),
   signups: signupsRouter,
+  reports: reportsRouter,
 });

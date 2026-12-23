@@ -11,7 +11,6 @@ import {
   ChevronRight,
   CircleDot,
   Copy,
-  Crown,
   Inbox,
   Link2,
   Mail,
@@ -20,10 +19,9 @@ import {
   Phone,
   PhoneCall,
   RefreshCw,
-  Rocket,
   Search,
   Send,
-  Sprout,
+  type Sprout,
   TriangleAlert,
   UserCheck,
   X,
@@ -34,14 +32,9 @@ import { PLAN_IDS, type PlanId, SIGNUP_STATUSES, type SignupStatus } from "@/lib
 import { trpc } from "@/lib/trpc/client";
 import type { AppRouter } from "@/lib/trpc/root";
 import a from "./admin.module.css";
+import { PLAN, PlanBadge } from "./plan-badge";
 
 type Row = inferRouterOutputs<AppRouter>["admin"]["signups"]["list"]["rows"][number];
-
-const PLAN: Record<PlanId, { label: string; icon: typeof Sprout; tone: string }> = {
-  basic: { label: "Basic", icon: Sprout, tone: a.planBasic },
-  pro: { label: "Pro", icon: Rocket, tone: a.planPro },
-  exclusive: { label: "Exclusive", icon: Crown, tone: a.planExclusive },
-};
 
 const STATUS: Record<
   SignupStatus,
@@ -100,17 +93,6 @@ function ago(d: Date) {
   const days = Math.round(hours / 24);
   if (days < 7) return `${days}d ago`;
   return shortDate(d);
-}
-
-function PlanBadge({ plan }: { plan: PlanId }) {
-  const p = PLAN[plan];
-  const Icon = p.icon;
-  return (
-    <span className={`${a.plan} ${p.tone}`}>
-      <Icon size={13} />
-      {p.label}
-    </span>
-  );
 }
 
 function StatusBadge({ status }: { status: SignupStatus }) {
