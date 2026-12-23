@@ -20,6 +20,7 @@ import type { BriefingContent } from "@/lib/trpc/routers/briefings";
 import { WidgetCard } from "@/components/dashboard/grid/widget-card";
 import { DrillDownModal, useDrillStack } from "./drill-down-modal";
 import { formatINR, cn } from "@/lib/utils";
+import { expenseSourceLabel } from "@/lib/dashboard/expense-source";
 import type { AnomalyAlert, DashboardAggregate, InvoiceRecord } from "@/lib/dashboard/types";
 
 interface WidgetProps {
@@ -300,7 +301,7 @@ export function RecentExpensesWidget({ data, editing, onRemove }: WidgetProps) {
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] text-fg truncate">{e.vendorName}</p>
                 <p className="text-[10px] font-mono text-fg-muted">
-                  {format(new Date(e.date), "dd MMM")} · {e.source.replace("_", " ")}
+                  {format(new Date(e.date), "dd MMM")} · {expenseSourceLabel(e.source)}
                 </p>
               </div>
               <p className="font-mono text-[13px] tabular-nums text-negative shrink-0">
@@ -334,7 +335,7 @@ function AllExpensesDrill({ data }: { data: DashboardAggregate }) {
           <span className="text-fg truncate">{e.vendorName}</span>
           <span className="text-fg-muted truncate">{e.category}</span>
           <span className="text-[10px] font-mono uppercase tracking-wider text-fg-subtle">
-            {e.source.replace("_", " ")}
+            {expenseSourceLabel(e.source)}
           </span>
           <span className="font-mono text-fg text-right tabular-nums">{formatINR(e.totalAmount)}</span>
         </div>

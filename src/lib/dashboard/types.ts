@@ -51,7 +51,8 @@ export interface ExpenseRecord {
   taxAmount: number;
   totalAmount: number;
   hasReceipt: boolean;
-  source: "bank_feed" | "whatsapp" | "manual" | "email" | "upload";
+  /** manual: typed into the FinAI portal; zoho: entered in Zoho Books by hand. */
+  source: "bank_feed" | "whatsapp" | "manual" | "email" | "upload" | "zoho";
   notes?: string;
 }
 

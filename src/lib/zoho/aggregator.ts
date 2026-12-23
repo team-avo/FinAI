@@ -9,6 +9,7 @@
  * depending on data volume, well under the 100/min cap.
  */
 
+import { and, eq } from "drizzle-orm";
 import { cacheGet, cacheSet } from "@/lib/cache/redis";
 import type {
   AnomalyAlert,
@@ -23,8 +24,10 @@ import type {
   PaymentRecord,
   VendorSummary,
 } from "@/lib/dashboard/types";
-import type { ZohoConnection } from "@/lib/db/schema";
+import { db } from "@/lib/db/client";
+import { bankLineCategories, type ZohoConnection } from "@/lib/db/schema";
 import { zohoFetch, zohoFetchAll } from "./client";
+import { bankLineKey, zohoExpenseToRecord } from "./expense-record";
 import type {
   ZohoBankAccount,
   ZohoBill,
@@ -117,24 +120,41 @@ export function toInvoiceRecord(z: ZohoInvoice): InvoiceRecord {
   };
 }
 
-function toExpenseRecord(z: ZohoExpense, accountCodeMap: Map<string, string>): ExpenseRecord {
-  const amount = Number(z.amount ?? 0);
-  const taxAmount = Number(z.tax_amount ?? 0);
-  const total = Number(z.total ?? amount + taxAmount);
-  return {
-    id: z.expense_id,
-    date: z.date,
-    vendorName: z.vendor_name ?? z.description ?? "—",
-    vendorId: z.vendor_id ?? `unknown-${z.expense_id}`,
-    category: z.account_name ?? "Uncategorized",
-    categoryCode: accountCodeMap.get(z.account_id) ?? "",
-    amount,
-    taxAmount,
-    totalAmount: total,
-    hasReceipt: Boolean(z.has_attachment),
-    source: z.reference_number?.includes("BANK") ? "bank_feed" : "manual",
-    notes: z.description,
-  };
+/**
+ * The payee FinAI recorded for each statement line it filed as an expense in
+ * Zoho, keyed so a Zoho expense can find the line it came from. Zoho keeps no
+ * vendor on those expenses; this is the name the user confirmed in chat.
+ */
+async function loadBankPayees(orgId: string): Promise<Map<string, string>> {
+  try {
+    const rows = await db
+      .select({
+        date: bankLineCategories.date,
+        amount: bankLineCategories.amount,
+        description: bankLineCategories.description,
+        counterparty: bankLineCategories.counterparty,
+      })
+      .from(bankLineCategories)
+      .where(
+        and(
+          eq(bankLineCategories.orgId, orgId),
+          eq(bankLineCategories.status, "recorded"),
+          eq(bankLineCategories.direction, "out"),
+        ),
+      );
+    const payees = new Map<string, string>();
+    for (const r of rows) {
+      const name = r.counterparty?.trim();
+      if (name && name !== "Unknown") {
+        payees.set(bankLineKey(r.date, Number(r.amount), r.description), name);
+      }
+    }
+    return payees;
+  } catch (err) {
+    // Names then come from the statement text instead.
+    console.error("[zoho-aggregate] couldn't load bank line payees:", err);
+    return new Map();
+  }
 }
 
 function toPaymentRecord(z: ZohoCustomerPayment): PaymentRecord {
@@ -361,6 +381,7 @@ export async function buildZohoAggregate(conn: ZohoConnection): Promise<Dashboar
   const lastMonthEnd = endOfMonth(new Date(now.getFullYear(), now.getMonth() - 1, 1));
 
   // ── Parallel fetches ─────────────────────────────────────────────────────
+  const bankPayeesP = loadBankPayees(conn.orgId);
   const [orgInfo, allInvoices, allExpenses, openBills, banks, payments, accounts] =
     await Promise.all([
       fetchOrg(conn),
@@ -401,7 +422,18 @@ export async function buildZohoAggregate(conn: ZohoConnection): Promise<Dashboar
 
   // ── Transform ────────────────────────────────────────────────────────────
   const invoices: InvoiceRecord[] = allInvoices.map(toInvoiceRecord);
-  const expenses: ExpenseRecord[] = allExpenses.map((e) => toExpenseRecord(e, accountCodeMap));
+  const expenseContext = {
+    accountCodes: accountCodeMap,
+    bankAccountNames: new Set(
+      banks
+        .filter((b) => /^(bank|credit_?card)$/i.test(b.account_type ?? ""))
+        .map((b) => b.account_name.trim()),
+    ),
+    bankPayees: await bankPayeesP,
+  };
+  const expenses: ExpenseRecord[] = allExpenses.map((e) =>
+    zohoExpenseToRecord(e, expenseContext),
+  );
   const banksOut: BankAccount[] = banks.map(toBankAccount);
   const paymentsOut: PaymentRecord[] = payments.map(toPaymentRecord);
   const customers = buildCustomerSummaries(invoices);

@@ -157,7 +157,7 @@ export async function buildDbAggregate(
   const expenses: ExpenseRecord[] = expenseRows.map((row) => ({
     id: row.id,
     date: fmt(row.date),
-    vendorName: row.vendorName ?? row.accountName ?? "—",
+    vendorName: row.vendorName?.trim() || row.accountName || "—",
     vendorId: row.vendorId ?? `vendor-${row.id.slice(-8)}`,
     category: row.accountName ?? "Uncategorized",
     categoryCode: row.accountCode ?? "",
