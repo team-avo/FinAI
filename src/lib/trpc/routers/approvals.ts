@@ -6,7 +6,11 @@ import {
   parseInvoiceSendPayload,
   voidApprovalInvoice,
 } from "@/lib/approvals/execute";
-import { resolveInvoiceEdit } from "@/lib/approvals/invoice-edit";
+import {
+  MAX_INVOICE_LINES,
+  resolveInvoiceEdit,
+  resolveInvoiceLines,
+} from "@/lib/approvals/invoice-edit";
 import { APPROVALS_PAGE_TYPES } from "@/lib/approvals/page-types";
 import { isAlreadySent } from "@/lib/approvals/send-invoice";
 import { applyBillEdit, billEditSchema } from "@/lib/bills/edit";
@@ -26,6 +30,7 @@ import { ledgerForDraft } from "@/lib/journals/ledger";
 import { getFreshConnection } from "@/lib/zoho/auth";
 import { chooseGstTax } from "@/lib/zoho/gst";
 import {
+  type DraftInvoiceLine,
   getZohoContact,
   getZohoInvoice,
   getZohoOrganisationState,
@@ -307,6 +312,33 @@ export const approvalsRouter = router({
   // The row stays locked from the first read until the new payload is saved.
   // Approve, reject and other edits (from any tab, user or WhatsApp) wait for it,
   // so an invoice can never be emailed while Zoho and the stored client disagree.
+  /**
+   * The draft invoice's lines as Zoho has them now, for the Approvals page's
+   * editor: what each line says, its quantity, rate and GST.
+   */
+  invoiceDraft: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const row = await pendingDraft(ctx.orgId, input.id, "invoice_send");
+      const payload = parseInvoiceSendPayload(row);
+      const conn = await getFreshConnection(payload.zohoConnectionId);
+      const live = await getZohoInvoice(conn, payload.zohoInvoiceId);
+      if (isAlreadySent(live)) {
+        throw new Error("This invoice was already sent from Zoho, so it can't be edited here.");
+      }
+      return {
+        isInclusiveTax: Boolean(live.is_inclusive_tax),
+        lines: (live.line_items ?? []).map((l) => ({
+          lineItemId: l.line_item_id ?? null,
+          name: l.name ?? l.description ?? "",
+          description: l.name ? (l.description ?? "") : "",
+          quantity: l.quantity ?? 1,
+          rate: l.rate ?? 0,
+          tax: l.tax_name ?? (l.tax_percentage != null ? `GST ${l.tax_percentage}%` : null),
+        })),
+      };
+    }),
+
   editInvoice: protectedProcedure
     .input(
       z.object({
@@ -314,13 +346,27 @@ export const approvalsRouter = router({
         customerId: z.string().optional(),
         amount: z.number().positive().optional(),
         description: z.string().optional(),
+        /** Every line the invoice should have; a line left out is deleted. */
+        lines: z
+          .array(
+            z.object({
+              lineItemId: z.string().optional(),
+              name: z.string().max(200),
+              description: z.string().max(2000).optional(),
+              quantity: z.number(),
+              rate: z.number(),
+            }),
+          )
+          .max(MAX_INVOICE_LINES)
+          .optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const hasEdit =
         input.customerId !== undefined ||
         input.amount !== undefined ||
-        input.description !== undefined;
+        input.description !== undefined ||
+        input.lines !== undefined;
       if (!hasEdit)
         throw new Error("Nothing to change — provide a client, amount, or description.");
 
@@ -349,66 +395,81 @@ export const approvalsRouter = router({
         if (isAlreadySent(live)) {
           throw new Error("This invoice was already sent from Zoho, so it can't be edited here.");
         }
-        const baseRate = live.line_items?.[0]?.rate;
-        const fallbackDescription = live.line_items?.[0]?.name ?? live.line_items?.[0]?.description;
-        if (input.amount === undefined && baseRate === undefined) {
-          throw new Error(
-            "Couldn't read the invoice's current amount from Zoho — set the amount to edit it.",
-          );
+        const customerChanged =
+          input.customerId !== undefined && input.customerId !== payload.customerId;
+        const customerId = input.customerId ?? payload.customerId ?? "";
+        let lines: DraftInvoiceLine[];
+        let description: string;
+        if (input.lines) {
+          ({ lines, description } = resolveInvoiceLines(input.lines, live.line_items ?? []));
+        } else {
+          const baseRate = live.line_items?.[0]?.rate;
+          const fallbackDescription =
+            live.line_items?.[0]?.name ?? live.line_items?.[0]?.description;
+          if (input.amount === undefined && baseRate === undefined) {
+            throw new Error(
+              "Couldn't read the invoice's current amount from Zoho — set the amount to edit it.",
+            );
+          }
+          const resolved = resolveInvoiceEdit({
+            payload,
+            input: { ...input, amount: input.amount ?? baseRate },
+            fallbackDescription,
+          });
+          description = resolved.description;
+          lines = [{ ...resolved.line, taxId: live.line_items?.[0]?.tax_id || undefined }];
         }
-
-        const resolved = resolveInvoiceEdit({
-          payload,
-          input: { ...input, amount: input.amount ?? baseRate },
-          fallbackDescription,
-        });
 
         // If the client changed, re-resolve its name/email from the org's contacts.
         let customerName = payload.customerName;
         let customerEmail = payload.customerEmail ?? null;
-        if (resolved.customerChanged) {
+        if (customerChanged) {
           const contacts = await listZohoCustomers(conn);
-          const picked = contacts.find((c) => c.contact_id === resolved.customerId);
+          const picked = contacts.find((c) => c.contact_id === customerId);
           if (!picked) throw new Error("That client isn't in Zoho Books. Pick one from the list.");
           customerName = picked.contact_name;
           customerEmail = picked.email ?? null;
         }
 
-        // Keep the line's GST. A new client in another state switches it between
-        // CGST + SGST and IGST at the same rate.
-        let taxId = live.line_items?.[0]?.tax_id || undefined;
-        if (taxId && resolved.customerChanged) {
+        // Keep each line's GST. A new client in another state switches it
+        // between CGST + SGST and IGST at the same rate.
+        if (customerChanged && lines.some((l) => l.taxId)) {
           const [taxes, client, businessState] = await Promise.all([
             listZohoTaxes(conn),
-            getZohoContact(conn, resolved.customerId),
+            getZohoContact(conn, customerId),
             getZohoOrganisationState(conn),
           ]);
-          const current = taxes.find((t) => t.tax_id === taxId);
-          const gst = chooseGstTax({
-            taxes,
-            rate: current?.tax_percentage ?? 18,
-            mode: "extra",
-            overseas: client.gst_treatment === "overseas",
-            clientState: client.place_of_contact ?? client.billing_address?.state,
-            businessState,
-          });
-          if (!gst.ok) throw new Error(gst.error);
-          taxId = gst.taxId;
+          const swap = new Map<string, string | undefined>();
+          for (const taxId of new Set(lines.map((l) => l.taxId).filter(Boolean) as string[])) {
+            const current = taxes.find((t) => t.tax_id === taxId);
+            const gst = chooseGstTax({
+              taxes,
+              rate: current?.tax_percentage ?? 18,
+              mode: "extra",
+              overseas: client.gst_treatment === "overseas",
+              clientState: client.place_of_contact ?? client.billing_address?.state,
+              businessState,
+            });
+            if (!gst.ok) throw new Error(gst.error);
+            swap.set(taxId, gst.taxId);
+          }
+          lines = lines.map((l) => (l.taxId ? { ...l, taxId: swap.get(l.taxId) } : l));
         }
 
         const updated = await updateZohoDraftInvoice(conn, payload.zohoInvoiceId, {
-          customerId: resolved.customerChanged ? resolved.customerId : undefined,
-          lines: [{ ...resolved.line, taxId }],
+          customerId: customerChanged ? customerId : undefined,
+          lines,
         });
 
+        const itemsTotal = lines.reduce((sum, l) => sum + l.rate * (l.quantity ?? 1), 0);
         const newPayload = {
           ...payload,
-          customerId: resolved.customerId,
+          customerId,
           customerName,
           customerEmail,
-          description: resolved.description,
-          amount: updated.sub_total ?? resolved.amount,
-          total: updated.total ?? resolved.amount,
+          description,
+          amount: updated.sub_total ?? itemsTotal,
+          total: updated.total ?? itemsTotal,
           lastEditedAt: new Date().toISOString(),
         };
 
@@ -430,6 +491,7 @@ export const approvalsRouter = router({
           customerId: input.customerId,
           amount: input.amount,
           description: input.description,
+          lines: input.lines?.length,
         },
         output: { invoiceNumber: newPayload.invoiceNumber, total: newPayload.total },
       }).catch(() => {});

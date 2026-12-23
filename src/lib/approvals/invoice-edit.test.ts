@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InvoiceSendPayload } from "./execute";
-import { resolveInvoiceEdit } from "./invoice-edit";
+import { resolveInvoiceEdit, resolveInvoiceLines } from "./invoice-edit";
 
 const base: InvoiceSendPayload = {
   zohoConnectionId: "c1",
@@ -75,6 +75,99 @@ describe("resolveInvoiceEdit", () => {
   it("throws on a blank description edit", () => {
     expect(() => resolveInvoiceEdit({ payload: base, input: { description: "   " } })).toThrow(
       /description/i,
+    );
+  });
+});
+
+describe("resolveInvoiceLines", () => {
+  const live = [
+    {
+      line_item_id: "L1",
+      name: "Photo shoot",
+      rate: 5000,
+      quantity: 1,
+      tax_id: "igst18",
+      hsn_or_sac: "998386",
+    },
+    { line_item_id: "L2", name: "Editing", rate: 1500, quantity: 2, tax_id: "igst5" },
+  ];
+
+  it("updates kept lines in place, with their own GST and SAC code", () => {
+    const { lines, description } = resolveInvoiceLines(
+      [
+        { lineItemId: "L1", name: " Photo shoot (half day) ", quantity: 1, rate: 4000 },
+        {
+          lineItemId: "L2",
+          name: "Editing",
+          description: " 10 photos ",
+          quantity: 2.5,
+          rate: 1500.555,
+        },
+      ],
+      live,
+    );
+    expect(lines).toEqual([
+      {
+        lineItemId: "L1",
+        name: "Photo shoot (half day)",
+        description: undefined,
+        quantity: 1,
+        rate: 4000,
+        taxId: "igst18",
+        hsnOrSac: "998386",
+      },
+      {
+        lineItemId: "L2",
+        name: "Editing",
+        description: "10 photos",
+        quantity: 2.5,
+        rate: 1500.56,
+        taxId: "igst5",
+        hsnOrSac: undefined,
+      },
+    ]);
+    expect(description).toBe("Photo shoot (half day)");
+  });
+
+  it("deletes a line left out, and gives a new line the first line's GST", () => {
+    const { lines } = resolveInvoiceLines(
+      [
+        { lineItemId: "L2", name: "Editing", quantity: 2, rate: 1500 },
+        { name: "Travel", quantity: 1, rate: 800 },
+      ],
+      live,
+    );
+    expect(lines.map((l) => [l.lineItemId, l.name, l.taxId])).toEqual([
+      ["L2", "Editing", "igst5"],
+      [undefined, "Travel", "igst18"],
+    ]);
+  });
+
+  it("treats an id Zoho doesn't know as a new line", () => {
+    const { lines } = resolveInvoiceLines(
+      [{ lineItemId: "forged", name: "Extra", quantity: 1, rate: 10 }],
+      live,
+    );
+    expect(lines[0]).toMatchObject({ lineItemId: undefined, taxId: "igst18" });
+    expect(lines[0].hsnOrSac).toBeUndefined();
+  });
+
+  it("refuses an empty invoice, a blank name, and a zero quantity or rate", () => {
+    expect(() => resolveInvoiceLines([], live)).toThrow("An invoice needs at least one item.");
+    expect(() => resolveInvoiceLines([{ name: " ", quantity: 1, rate: 5 }], live)).toThrow(
+      "Item 1 needs a name.",
+    );
+    expect(() =>
+      resolveInvoiceLines(
+        [
+          { name: "A", quantity: 1, rate: 5 },
+          { name: "B", quantity: 0, rate: 5 },
+        ],
+        live,
+      ),
+    ).toThrow("Item 2: the quantity must be more than zero.");
+    expect(() => resolveInvoiceLines([{ name: "A", quantity: 1, rate: Number.NaN }], live)).toThrow(
+      "Item 1: the rate must be more than zero.",
     );
   });
 });
