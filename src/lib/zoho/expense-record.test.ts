@@ -115,4 +115,23 @@ describe("zohoExpenseToRecord", () => {
     expect(r.source).toBe("zoho");
     expect(r.vendorName).toBe("Office tea");
   });
+
+  it("says a purchase FinAI added from chat came in by WhatsApp or the web", () => {
+    const wa = zohoExpenseToRecord(
+      listed({
+        description: "hardware repairs · added by FinAI from WhatsApp",
+        paid_through_account_name: "FinAI Sample Bank (test data)",
+        vendor_id: "v1",
+        vendor_name: "Khanna Hardware Shop",
+      }),
+      context(),
+    );
+    expect(wa.source).toBe("whatsapp");
+    expect(wa.vendorName).toBe("Khanna Hardware Shop");
+    const web = zohoExpenseToRecord(
+      listed({ description: "fuel · added by FinAI from web chat" }),
+      context(),
+    );
+    expect(web.source).toBe("manual");
+  });
 });

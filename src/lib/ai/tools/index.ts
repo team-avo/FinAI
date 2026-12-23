@@ -25,9 +25,16 @@ import {
   vendorCategories,
 } from "@/lib/db/schema";
 import { createId } from "@/lib/db/utils";
+import {
+  type PaidThrough,
+  PurchaseRecordError,
+  recordPurchaseInZoho,
+  resolvePaidThrough,
+} from "@/lib/expenses/zoho";
 import { getApprovalLimit, needsApproval, rupees } from "@/lib/settings/approval-limit";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { formatINR } from "@/lib/utils";
+import { findConnectionForUserOrg } from "@/lib/zoho/auth";
 
 const getPnLParams = z.object({
   from: z.string().describe("Start date in YYYY-MM-DD format"),
@@ -87,6 +94,12 @@ const recordExpenseParams = z.object({
     .optional()
     .describe("The bill/invoice date in YYYY-MM-DD, if visible (used for GST period matching)."),
   notes: z.string().optional(),
+  paidThrough: z
+    .string()
+    .optional()
+    .describe(
+      "The account the money was paid from, in the user's words: a bank account's name (e.g. 'HDFC'), 'cash', 'credit card', 'UPI'. Leave it out if the user didn't say: the tool then lists the accounts to ask about.",
+    ),
   confidence: z
     .enum(["high", "medium", "low"])
     .optional()
@@ -107,11 +120,10 @@ function confidenceScore(c?: "high" | "medium" | "low"): number {
 }
 
 /**
- * Post-only expense primitive: recomputes GST deterministically and writes the
- * expense + balanced journal entry. No routing — used when auto-posting and by
- * the approval executor (so approving a queued item never re-queues it).
+ * FinAI's own books: writes the expense + balanced journal entry. For a company
+ * whose books aren't in Zoho Books yet.
  */
-export async function postExpenseRecord(
+async function postExpenseToFinAiLedger(
   input: RecordExpenseInput,
   orgId: string,
   actor = "ai_web",
@@ -197,6 +209,53 @@ export async function postExpenseRecord(
 }
 
 /**
+ * Post-only expense primitive, with no routing: used when a purchase posts
+ * straight away and by the approval executor (so approving a queued item never
+ * re-queues it). With Zoho Books connected the purchase goes to Zoho as an
+ * expense paid from `paidThroughAccountId`; otherwise into FinAI's own books.
+ */
+export async function postExpenseRecord(
+  input: RecordExpenseInput & { paidThroughAccountId?: string; paidThroughName?: string },
+  orgId: string,
+  actor = "ai_web",
+) {
+  const conn = await findConnectionForUserOrg(null, orgId);
+  if (!conn) return postExpenseToFinAiLedger(input, orgId, actor);
+
+  let paidThrough: PaidThrough | null =
+    input.paidThroughAccountId && input.paidThroughName
+      ? { accountId: input.paidThroughAccountId, name: input.paidThroughName }
+      : null;
+  if (!paidThrough) {
+    const resolved = await resolvePaidThrough(conn, input.paidThrough);
+    if ("ask" in resolved) {
+      // Queued before FinAI asked where the money came from.
+      throw new PurchaseRecordError(
+        "FinAI doesn't know which account paid for this purchase. Reject it and send it again on WhatsApp, saying which account paid (a bank, cash or a card).",
+      );
+    }
+    paidThrough = resolved.paidThrough;
+  }
+
+  const channel = actor === "ai_whatsapp" ? "whatsapp" : "web";
+  const result = await recordPurchaseInZoho(conn, input, paidThrough, channel);
+  logActivity({
+    orgId,
+    actor,
+    action: "tool:recordExpense:zoho",
+    entityType: "zoho_expense",
+    entityRef: result.expenseId,
+    input: {
+      vendorName: input.vendorName,
+      amount: input.amount,
+      category: input.categoryDescription,
+    },
+    output: { zohoExpenseId: result.expenseId, total: result.total, paidThrough: paidThrough.name },
+  }).catch(() => {});
+  return result;
+}
+
+/**
  * Routing wrapper used as the recordExpense tool. Captures at or above the
  * company's approval limit (src/lib/settings/approval-limit.ts; ₹5,000 until
  * it picks one, every capture when it's 0) or low-confidence ones are queued
@@ -208,7 +267,7 @@ export function buildRecordExpense(channel: "web" | "whatsapp", orgId: string) {
   const actor = channel === "whatsapp" ? "ai_whatsapp" : "ai_web";
   return tool({
     description:
-      "Record a business expense. Amounts at or above the company's approval limit, or low-confidence captures, are queued for human review before they post; smaller ones post straight away.",
+      "Record a bill or purchase the business has paid. With Zoho Books connected it's added to Zoho as an expense paid from the account in paidThrough (the tool lists the accounts to ask about when that's missing). Amounts at or above the company's approval limit, or low-confidence captures, wait on the Approvals page first; smaller ones are recorded straight away. Relay the tool's message as it is.",
     inputSchema: recordExpenseParams,
     execute: async (input: RecordExpenseInput) => {
       const gst = normalizeExpenseGst({
@@ -218,6 +277,24 @@ export function buildRecordExpense(channel: "web" | "whatsapp", orgId: string) {
         igst: input.igst,
       });
       const totalAmount = Math.round((input.amount + gst.taxAmount) * 100) / 100;
+
+      // Books in Zoho: the purchase becomes a Zoho expense, which needs the
+      // account the money left from. Ask before anything is saved.
+      const conn = await findConnectionForUserOrg(null, orgId);
+      let paidThrough: PaidThrough | null = null;
+      if (conn) {
+        const resolved = await resolvePaidThrough(conn, input.paidThrough);
+        if ("ask" in resolved) {
+          return {
+            status: "needs_paid_through",
+            accounts: resolved.ask,
+            message: `Nothing is saved yet. Ask the user which account paid the ${formatINR(totalAmount)}${
+              input.paidThrough ? ` ("${input.paidThrough}" didn't match one account)` : ""
+            }${resolved.ask.length ? `: ${resolved.ask.join(", ")}` : ""}. Then call recordExpense again with paidThrough set to their answer.`,
+          };
+        }
+        paidThrough = resolved.paidThrough;
+      }
 
       const lowConfidence = input.confidence === "low";
       const limit = await getApprovalLimit(orgId);
@@ -239,6 +316,8 @@ export function buildRecordExpense(channel: "web" | "whatsapp", orgId: string) {
             invoiceDate: input.invoiceDate,
             notes: input.notes,
             totalAmount,
+            paidThroughAccountId: paidThrough?.accountId,
+            paidThroughName: paidThrough?.name,
           },
           confidence: confidenceScore(input.confidence),
           sourceChannel: channel,
@@ -259,10 +338,26 @@ export function buildRecordExpense(channel: "web" | "whatsapp", orgId: string) {
           : limit <= 0
             ? "every expense needs a yes"
             : `it's ${rupees(limit)} or more, your approval limit`;
-        return `Expense of ${formatINR(totalAmount)}${input.vendorName ? ` from ${input.vendorName}` : ""} queued for review (${reason}). It'll post once approved.`;
+        return `Expense of ${formatINR(totalAmount)}${input.vendorName ? ` from ${input.vendorName}` : ""} queued for review (${reason}). It's waiting on the Approvals page in FinAI${conn ? ", and approving it adds it to Zoho Books" : ""}. Nothing is recorded until then.`;
       }
 
-      return postExpenseRecord(input, orgId, actor);
+      if (!conn) return postExpenseRecord(input, orgId, actor);
+      try {
+        return await postExpenseRecord(
+          {
+            ...input,
+            paidThroughAccountId: paidThrough?.accountId,
+            paidThroughName: paidThrough?.name,
+          },
+          orgId,
+          actor,
+        );
+      } catch (err) {
+        if (err instanceof PurchaseRecordError) {
+          return { status: "failed", message: `${err.message} Nothing was recorded.` };
+        }
+        throw err;
+      }
     },
   });
 }

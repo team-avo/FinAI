@@ -61,40 +61,53 @@ const nameKey = (s: string) =>
     .replace(/[^a-z0-9]/g, "");
 
 /** The vendor in Zoho by GSTIN, email or name, or a new one from the invoice. */
-async function findOrCreateVendor(conn: ZohoConnection, p: BillPayload): Promise<ZohoContact> {
-  const inv = p.invoice;
-  const name = inv.vendorName?.trim();
+function findOrCreateVendor(conn: ZohoConnection, p: BillPayload): Promise<ZohoContact> {
+  const name = p.invoice.vendorName?.trim();
   if (!name)
     throw new BillRecordError("The vendor's name isn't on the invoice, so I can't add it.");
+  return findOrCreateZohoVendor(conn, {
+    name,
+    gstin: p.invoice.vendorGstin,
+    email: p.vendorEmail,
+  });
+}
 
+/**
+ * The vendor in Zoho by GSTIN, email or name, or a new vendor with what's
+ * known. Used for forwarded bills and for purchases recorded from chat.
+ */
+export async function findOrCreateZohoVendor(
+  conn: ZohoConnection,
+  v: { name: string; gstin?: string | null; email?: string | null },
+): Promise<ZohoContact> {
+  const name = v.name.trim();
+  const gstin = v.gstin?.trim().toUpperCase() || null;
   const firstWord = name.split(/\s+/)[0];
   const [byName, byEmail] = await Promise.all([
     searchZohoVendors(conn, { name: firstWord }),
-    p.vendorEmail ? searchZohoVendors(conn, { email: p.vendorEmail }) : Promise.resolve([]),
+    v.email ? searchZohoVendors(conn, { email: v.email }) : Promise.resolve([]),
   ]);
   const found = [...byName, ...byEmail];
-  if (inv.vendorGstin) {
-    const sameGstin = found.find((c) => c.gst_no?.toUpperCase() === inv.vendorGstin);
+  if (gstin) {
+    const sameGstin = found.find((c) => c.gst_no?.toUpperCase() === gstin);
     if (sameGstin) return sameGstin;
   }
   const sameName = found.find(
-    (c) => nameKey(c.contact_name) === nameKey(name) && (!inv.vendorGstin || !c.gst_no),
+    (c) => nameKey(c.contact_name) === nameKey(name) && (!gstin || !c.gst_no),
   );
   if (sameName) return sameName;
-  if (byEmail.length === 1 && (!inv.vendorGstin || !byEmail[0].gst_no)) return byEmail[0];
+  if (byEmail.length === 1 && (!gstin || !byEmail[0].gst_no)) return byEmail[0];
 
-  const registered = Boolean(inv.vendorGstin && validGstin(inv.vendorGstin));
-  const state = inv.vendorGstin ? GST_STATES[inv.vendorGstin.slice(0, 2)] : undefined;
+  const registered = Boolean(gstin && validGstin(gstin));
+  const state = gstin ? GST_STATES[gstin.slice(0, 2)] : undefined;
   return createZohoVendor(conn, {
     contact_name: name,
     company_name: name,
     contact_type: "vendor",
     gst_treatment: registered ? "business_gst" : "business_none",
-    gst_no: registered ? (inv.vendorGstin ?? undefined) : undefined,
+    gst_no: registered ? (gstin ?? undefined) : undefined,
     place_of_contact: state?.code,
-    contact_persons: p.vendorEmail
-      ? [{ email: p.vendorEmail, is_primary_contact: true }]
-      : undefined,
+    contact_persons: v.email ? [{ email: v.email, is_primary_contact: true }] : undefined,
   });
 }
 

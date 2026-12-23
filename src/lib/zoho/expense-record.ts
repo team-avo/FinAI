@@ -40,6 +40,18 @@ const money = (n: unknown): number | null => {
 };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * How the expense reached the books. FinAI tags the description of a purchase
+ * it added from chat (src/lib/expenses/zoho.ts). Filed from a statement line,
+ * or paid from a bank or card: it came in with the bank. Anything else was
+ * entered in Zoho Books by hand.
+ */
+function sourceOf(description: string | undefined, viaBank: boolean): ExpenseRecord["source"] {
+  if (/added by FinAI from WhatsApp/i.test(description ?? "")) return "whatsapp";
+  if (/added by FinAI from web chat/i.test(description ?? "")) return "manual";
+  return viaBank ? "bank_feed" : "zoho";
+}
+
 export function zohoExpenseToRecord(z: ZohoExpense, ctx: ExpenseContext): ExpenseRecord {
   // bcy_*: in the company's base currency (INR), whatever the bill was in.
   const listedTotal = money(z.bcy_total) ?? money(z.total);
@@ -73,9 +85,7 @@ export function zohoExpenseToRecord(z: ZohoExpense, ctx: ExpenseContext): Expens
     taxAmount: tax,
     totalAmount: total,
     hasReceipt: Boolean(z.has_attachment),
-    // Filed from a statement line, or paid from a bank or card: it came in with
-    // the bank. Anything else was entered in Zoho Books by hand.
-    source: bankPayee || ctx.bankAccountNames.has(paidThrough) ? "bank_feed" : "zoho",
+    source: sourceOf(z.description, Boolean(bankPayee) || ctx.bankAccountNames.has(paidThrough)),
     notes: z.description || undefined,
   };
 }

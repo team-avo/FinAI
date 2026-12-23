@@ -10,7 +10,7 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { cacheGet, cacheSet } from "@/lib/cache/redis";
+import { cacheDel, cacheGet, cacheSet } from "@/lib/cache/redis";
 import type {
   AnomalyAlert,
   BankAccount,
@@ -601,6 +601,11 @@ async function fetchOrg(conn: ZohoConnection): Promise<ZohoOrgInfo | null> {
 /** Read the cached aggregate for a connection (null on miss). */
 export async function getCachedAggregate(conn: ZohoConnection): Promise<DashboardAggregate | null> {
   return cacheGet<DashboardAggregate>(cacheKeyForConnection(conn));
+}
+
+/** Forget the cached aggregate, so the dashboard reads Zoho again (after FinAI adds to it). */
+export async function dropCachedAggregate(conn: ZohoConnection): Promise<void> {
+  await cacheDel(cacheKeyForConnection(conn));
 }
 
 /** Build + cache the aggregate for a single connection. */
