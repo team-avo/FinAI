@@ -69,16 +69,25 @@ export interface ZohoInvoice {
   }[];
 }
 
+/**
+ * An expense. The list endpoint leaves out account_id, amount and tax_amount
+ * (only the single-expense endpoint has them) and sends vendor_id and
+ * vendor_name as "" when no vendor is set.
+ */
 export interface ZohoExpense {
   expense_id: string;
   date: string;
-  account_id: string;
+  account_id?: string;
   account_name: string;
   vendor_id?: string;
   vendor_name?: string;
-  amount: number;
+  amount?: number;
   tax_amount?: number;
   total?: number;
+  total_without_tax?: number;
+  /** In the company's base currency. */
+  bcy_total?: number;
+  bcy_total_without_tax?: number;
   description?: string;
   status?: string;
   reference_number?: string;

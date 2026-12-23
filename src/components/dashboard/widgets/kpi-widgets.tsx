@@ -25,6 +25,7 @@ import { NumberTicker } from "@/components/effects/number-ticker";
 import { WidgetCard } from "@/components/dashboard/grid/widget-card";
 import { DrillDownModal, useDrillStack } from "./drill-down-modal";
 import { formatINR, cn } from "@/lib/utils";
+import { expenseSourceLabel } from "@/lib/dashboard/expense-source";
 import type { DashboardAggregate, ExpenseRecord, InvoiceRecord } from "@/lib/dashboard/types";
 
 interface WidgetProps {
@@ -361,7 +362,7 @@ function CategoryDrillContent({
               <span className="font-mono text-fg-muted">{format(new Date(e.date), "dd MMM")}</span>
               <span className="text-fg truncate">{e.vendorName}</span>
               <span className="text-[10px] font-mono uppercase tracking-wider text-fg-subtle">
-                {e.source.replace("_", " ")}
+                {expenseSourceLabel(e.source)}
               </span>
               <span className="font-mono text-fg text-right tabular-nums">{formatINR(e.totalAmount)}</span>
             </div>

@@ -2,6 +2,10 @@
 
 import { Paperclip, Receipt, Store } from "lucide-react";
 import { useMemo, useState } from "react";
+import {
+  EXPENSE_SOURCE_LABEL as SOURCE_LABEL,
+  EXPENSE_SOURCE_ORDER as SOURCE_ORDER,
+} from "@/lib/dashboard/expense-source";
 import type { ExpenseRecord } from "@/lib/dashboard/types";
 import { downloadCsv } from "@/lib/portal/csv";
 import {
@@ -37,20 +41,6 @@ import {
 } from "./ui";
 
 type Source = "all" | ExpenseRecord["source"];
-const SOURCE_LABEL: Record<ExpenseRecord["source"], string> = {
-  whatsapp: "WhatsApp",
-  bank_feed: "Bank",
-  manual: "Entered",
-  email: "Email",
-  upload: "Upload",
-};
-const SOURCE_ORDER: ExpenseRecord["source"][] = [
-  "whatsapp",
-  "upload",
-  "email",
-  "bank_feed",
-  "manual",
-];
 const PAGE = 100;
 
 /** Horizontal bars for a ranked list (categories, vendors). */
