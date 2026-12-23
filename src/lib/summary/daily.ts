@@ -9,7 +9,7 @@ import { rupees } from "@/lib/settings/approval-limit";
 import { DEFAULT_SUMMARY_TIME, indiaTime } from "@/lib/settings/summary-time";
 import { sendApprovalButtons, sendTemplateMessage, sendTextMessage } from "@/lib/whatsapp/client";
 import { maskPhone } from "@/lib/whatsapp/join-code";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { zohoBooks } from "@/lib/books";
 import { zohoFetchAll } from "@/lib/zoho/client";
 import type { ZohoInvoice } from "@/lib/zoho/types";
 import { bankLinesToCategorise, pendingForNumber, REVIEW_START, type ReviewItem } from "./review";
@@ -161,7 +161,7 @@ export function isDue(link: SummaryLink, now: Date): boolean {
 async function freshenBank(orgId: string, now: Date): Promise<void> {
   const state = await getBankSyncState(orgId);
   if (state && now.getTime() - state.lastSyncedAt.getTime() < 60 * 60 * 1000) return;
-  const conn = await findConnectionForUserOrg(null, orgId);
+  const conn = await zohoBooks(null, orgId);
   if (!conn) return;
   const today = indiaDate(now);
   await syncBankTransactions(orgId, conn, { from: addDays(today, -7), to: today }, now);
@@ -169,7 +169,7 @@ async function freshenBank(orgId: string, now: Date): Promise<void> {
 
 /** Total owed by clients on overdue invoices in Zoho Books. */
 async function overdueFromClients(orgId: string): Promise<number | null> {
-  const conn = await findConnectionForUserOrg(null, orgId);
+  const conn = await zohoBooks(null, orgId);
   if (!conn) return null;
   const overdue = await zohoFetchAll<ZohoInvoice>(
     conn,

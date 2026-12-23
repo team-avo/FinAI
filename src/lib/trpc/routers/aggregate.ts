@@ -4,7 +4,7 @@ import { buildDbAggregate } from "@/lib/db/aggregate";
 import { db } from "@/lib/db/client";
 import { aiActivityLog } from "@/lib/db/schema";
 import { getOrBuildAggregate } from "@/lib/zoho/aggregator";
-import { booksConnection } from "@/lib/zoho/books-connection";
+import { zohoBooks } from "@/lib/books";
 import { protectedProcedure, router } from "../init";
 
 async function fetchAIActivity(orgId: string): Promise<AIActivityItem[]> {
@@ -75,8 +75,8 @@ export const aggregateRouter = router({
     let aggregate: DashboardAggregate;
     let source: "zoho" | "db" = "db";
 
-    // The demo org always gets its curated local books (see booksConnection).
-    const connection = await booksConnection(ctx.userId, orgId);
+    // The demo org always gets its curated local books (see zohoBooks).
+    const connection = await zohoBooks(ctx.userId, orgId);
 
     if (connection) {
       try {

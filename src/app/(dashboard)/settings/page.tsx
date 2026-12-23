@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
 import { BillInboxCard } from "@/components/settings/bill-inbox";
+import { BooksChoiceCard, TallyExportCard } from "@/components/settings/books-choice";
 import { GmailConnectCard } from "@/components/settings/gmail-connect";
 import { GstRatesCard } from "@/components/settings/gst-rates";
 import { TeamTab } from "@/components/settings/team-tab";
@@ -426,6 +427,7 @@ function SettingsPageInner() {
 
 function IntegrationsTab() {
   const status = trpc.zoho.status.useQuery();
+  const books = trpc.settings.books.useQuery();
   const [disconnecting, setDisconnecting] = useState(false);
 
   async function handleDisconnect() {
@@ -445,6 +447,10 @@ function IntegrationsTab() {
 
   return (
     <div className="space-y-4">
+      <BooksChoiceCard />
+
+      {books.data?.system === "tally" && <TallyExportCard />}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

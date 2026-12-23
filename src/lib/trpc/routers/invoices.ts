@@ -15,7 +15,8 @@ import { InvoicePDF } from "@/lib/pdf/invoice-template";
 import { dbInvoiceRecord } from "@/lib/db/aggregate";
 import { dbInvoiceDetail, type InvoiceDetail, zohoInvoiceDetail } from "@/lib/portal/invoice-detail";
 import { toInvoiceRecord } from "@/lib/zoho/aggregator";
-import { booksConnection, isZohoNotFound } from "@/lib/zoho/books-connection";
+import { zohoBooks } from "@/lib/books";
+import { isZohoNotFound } from "@/lib/zoho/books-connection";
 import { getZohoInvoice } from "@/lib/zoho/invoices";
 
 const invoiceLineInput = z.object({
@@ -36,7 +37,7 @@ export const invoicesRouter = router({
   view: protectedProcedure
     .input(z.object({ id: z.string().min(1).max(64) }))
     .query(async ({ ctx, input }): Promise<InvoiceDetail | null> => {
-      const conn = await booksConnection(ctx.userId, ctx.orgId);
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
       if (conn) {
         // Zoho invoice ids are digits; anything else can't be one of theirs.
         if (!/^\d+$/.test(input.id)) return null;

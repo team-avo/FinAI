@@ -36,6 +36,12 @@ export const organizations = pgTable("organizations", {
    * always wait for a yes, whatever this says.
    */
   approvalLimit: integer("approval_limit"),
+  /**
+   * Where the company keeps its books: "zoho" (Zoho Books), "tally" (TallyPrime,
+   * fed from FinAI's own books by import file) or "finai" (FinAI's books only).
+   * Null for companies that haven't chosen: Zoho Books when connected, else FinAI.
+   */
+  booksSystem: varchar("books_system", { length: 10 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

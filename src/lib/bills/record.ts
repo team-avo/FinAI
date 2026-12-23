@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
+import { getBooksSystem, zohoBooks } from "@/lib/books";
 import { db } from "@/lib/db/client";
 import { type approvalQueue, inboundBillEmails, type ZohoConnection } from "@/lib/db/schema";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
 import {
   attachToZohoBill,
   type CreateZohoBillBody,
@@ -15,6 +15,7 @@ import { ZohoApiError } from "@/lib/zoho/client";
 import { GST_STATES } from "@/lib/zoho/client-details";
 import { getZohoOrganisationState, listZohoTaxes } from "@/lib/zoho/invoices";
 import type { ZohoContact } from "@/lib/zoho/types";
+import { recordBillInFinAiBooks } from "./finai-books";
 import { chooseExpenseAccount, gstStateNumber, pickPurchaseTax, validGstin } from "./invoice";
 import { type BillPayload, billPayloadSchema } from "./payload";
 
@@ -40,6 +41,8 @@ export interface BillRecordResult {
   attached: boolean;
   /** Zoho already had this vendor's bill with this number; nothing new was made. */
   alreadyExisted: boolean;
+  /** Where it was booked when not in Zoho: FinAI's books, for TallyPrime or FinAI only. */
+  books?: "tally" | "finai";
 }
 
 export function parseBillPayload(row: ApprovalRow): BillPayload {
@@ -129,8 +132,30 @@ export function billNumberFor(p: BillPayload): string {
 export async function recordApprovedBill(row: ApprovalRow): Promise<BillRecordResult> {
   const p = parseBillPayload(row);
   const inv = p.invoice;
-  const conn = await findConnectionForUserOrg(null, row.orgId);
+  const conn = await zohoBooks(null, row.orgId);
   if (!conn) {
+    // A company that keeps its books in TallyPrime or FinAI books it in FinAI.
+    const system = await getBooksSystem(row.orgId);
+    if (system === "tally" || system === "finai") {
+      const billNumber = billNumberFor(p);
+      const booked = await recordBillInFinAiBooks({
+        orgId: row.orgId,
+        approvalId: row.id,
+        payload: p,
+        billNumber,
+      });
+      await closeInboundEmail(p.inboundEmailId, "recorded", "Booked in FinAI's books");
+      return {
+        billId: booked.entryId,
+        billNumber,
+        vendorName: inv.vendorName?.trim() || "the vendor",
+        total: booked.total,
+        accountName: booked.accountName || null,
+        attached: false,
+        alreadyExisted: booked.alreadyExisted,
+        books: system,
+      };
+    }
     throw new BillRecordError(
       "Zoho Books isn't connected for this company yet. Connect it in FinAI under Settings → Integrations, then answer YES again.",
     );

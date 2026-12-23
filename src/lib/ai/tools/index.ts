@@ -34,7 +34,7 @@ import {
 import { getApprovalLimit, needsApproval, rupees } from "@/lib/settings/approval-limit";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { formatINR } from "@/lib/utils";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { zohoBooks } from "@/lib/books";
 
 const getPnLParams = z.object({
   from: z.string().describe("Start date in YYYY-MM-DD format"),
@@ -219,7 +219,7 @@ export async function postExpenseRecord(
   orgId: string,
   actor = "ai_web",
 ) {
-  const conn = await findConnectionForUserOrg(null, orgId);
+  const conn = await zohoBooks(null, orgId);
   if (!conn) return postExpenseToFinAiLedger(input, orgId, actor);
 
   let paidThrough: PaidThrough | null =
@@ -280,7 +280,7 @@ export function buildRecordExpense(channel: "web" | "whatsapp", orgId: string) {
 
       // Books in Zoho: the purchase becomes a Zoho expense, which needs the
       // account the money left from. Ask before anything is saved.
-      const conn = await findConnectionForUserOrg(null, orgId);
+      const conn = await zohoBooks(null, orgId);
       let paidThrough: PaidThrough | null = null;
       if (conn) {
         const resolved = await resolvePaidThrough(conn, input.paidThrough);

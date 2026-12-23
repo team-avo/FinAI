@@ -6,6 +6,7 @@
  * data; `syncBank` brings that copy up to date from Zoho.
  */
 import { and, desc, eq, sql } from "drizzle-orm";
+import { zohoBooks } from "@/lib/books";
 import { db } from "@/lib/db/client";
 import {
   type BankBalance,
@@ -13,7 +14,6 @@ import {
   bankLineCategories,
   bankStatementUploads,
 } from "@/lib/db/schema";
-import { booksConnection } from "@/lib/zoho/books-connection";
 import { KINDS } from "./categorise";
 import { type BankPeriod, indiaDate, resolvePeriod } from "./periods";
 import { type BankPnL, getBankPnL } from "./pnl";
@@ -107,10 +107,7 @@ export async function bankOverview(
 ): Promise<BankOverview> {
   const today = indiaDate(now);
   const resolved = resolvePeriod(period as BankPeriod, today);
-  const [conn, state] = await Promise.all([
-    booksConnection(userId, orgId),
-    getBankSyncState(orgId),
-  ]);
+  const [conn, state] = await Promise.all([zohoBooks(userId, orgId), getBankSyncState(orgId)]);
   const accounts = state?.balances ?? [];
   const account = accountId && accounts.some((a) => a.accountId === accountId) ? accountId : null;
 
@@ -221,7 +218,7 @@ export async function syncBank(
   period: BankPagePeriod,
   now: Date = new Date(),
 ): Promise<{ lastSyncedAt: string | null }> {
-  const conn = await booksConnection(userId, orgId);
+  const conn = await zohoBooks(userId, orgId);
   if (!conn) return { lastSyncedAt: null };
   const state = await ensureBankData(orgId, conn, earliestDate(period, indiaDate(now)), now);
   return { lastSyncedAt: state?.lastSyncedAt.toISOString() ?? null };

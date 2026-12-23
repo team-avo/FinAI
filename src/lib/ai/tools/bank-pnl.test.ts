@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { computeBankPnL } from "@/lib/bank/pnl";
 
-vi.mock("@/lib/zoho/auth", () => ({ findConnectionForUserOrg: async () => ({ id: "c1" }) }));
+vi.mock("@/lib/books", () => ({
+  zohoBooks: async () => ({ id: "c1" }),
+  notInZohoBooks: async () => "",
+}));
 vi.mock("@/lib/trpc/routers/activity", () => ({ logActivity: async () => {} }));
 vi.mock("@/lib/bank/sync", () => ({
   ensureBankData: async () => ({

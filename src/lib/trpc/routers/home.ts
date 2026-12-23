@@ -11,7 +11,7 @@ import {
   zohoConnections,
 } from "@/lib/db/schema";
 import type { ClientInfo } from "@/lib/portal/statements";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { zohoBooks } from "@/lib/books";
 import { GST_STATES } from "@/lib/zoho/client-details";
 import { listZohoCustomers } from "@/lib/zoho/invoices";
 import { protectedProcedure, router } from "../init";
@@ -109,9 +109,8 @@ export const homeRouter = router({
    */
   clients: protectedProcedure.query(
     async ({ ctx }): Promise<{ source: "zoho" | "db"; clients: ClientInfo[] }> => {
-      // The demo org always shows its seeded local books (see aggregate.get).
-      const isDemoOrg = ctx.orgId === "advertout" && process.env.SEED_DEMO_DATA === "1";
-      const connection = isDemoOrg ? null : await findConnectionForUserOrg(ctx.userId, ctx.orgId);
+      // zohoBooks keeps the demo org on its seeded local books (see aggregate.get).
+      const connection = await zohoBooks(ctx.userId, ctx.orgId);
       if (connection) {
         try {
           const list = await listZohoCustomers(connection);

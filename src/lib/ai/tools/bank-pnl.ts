@@ -11,7 +11,7 @@ import {
 import { ensureBankData, getBankSyncState } from "@/lib/bank/sync";
 import type { BankBalance } from "@/lib/db/schema";
 import { logActivity } from "@/lib/trpc/routers/activity";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { notInZohoBooks, zohoBooks } from "@/lib/books";
 
 export const getBankPnLParams = z.object({
   period: z
@@ -66,9 +66,9 @@ export function buildGetBankPnL(ctx: BankPnLToolContext) {
         return err instanceof RangeError ? err.message : "Couldn't work out those dates.";
       }
 
-      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
       if (!conn) {
-        return "No Zoho Books connection for this business yet. Connect Zoho in Settings first.";
+        return notInZohoBooks(ctx.orgId);
       }
 
       const earliest = period.previous?.range.from ?? period.range.from;
