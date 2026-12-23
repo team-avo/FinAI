@@ -8,6 +8,7 @@ import { buildGetBankPnL } from "./bank-pnl";
 import { buildAddBankAccount, buildImportBankStatement } from "./bank-statement";
 import { buildAgentTools, buildRecordExpense } from "./index";
 import { buildJournalTools } from "./journal";
+import { buildUpdateSettings } from "./settings";
 import { buildCreateZohoClient } from "./zoho-client";
 import { buildDraftZohoInvoice } from "./zoho-invoice";
 
@@ -24,7 +25,8 @@ export interface WhatsAppToolContext {
 /**
  * WhatsApp uses the same tools as web chat, plus Zoho invoicing, with expense
  * capture tagged as the "whatsapp" channel on the approval queue. The routing
- * policy (amounts ≥ ₹5,000 or low-confidence captures go to human review) lives
+ * policy (amounts at or above the company's approval limit, or low-confidence
+ * captures, go to human review) lives
  * in buildRecordExpense and applies on both channels. Built per-org like the
  * web tools; the webhook also passes the sender's number so draftZohoInvoice
  * can deliver the PDF + Approve/Reject buttons back.
@@ -71,6 +73,7 @@ export function buildAgentToolsWhatsApp(orgId: string, ctx: WhatsAppToolContext 
     suggestBankCategories: buildSuggestBankCategories(bank),
     changeBankCategories: buildChangeBankCategories(bank),
     recordBankCategories: buildRecordBankCategories(bank),
+    updateSettings: buildUpdateSettings({ orgId, userId: ctx.userId, whatsappTo }),
     createZohoClient: buildCreateZohoClient({ orgId, userId: ctx.userId, actor: "ai_whatsapp" }),
     draftZohoInvoice: buildDraftZohoInvoice({
       orgId,

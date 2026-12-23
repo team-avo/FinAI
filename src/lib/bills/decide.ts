@@ -16,7 +16,8 @@ import { BillRecordError, type BillRecordResult, parseBillPayload } from "./reco
 
 type ApprovalRow = typeof approvalQueue.$inferSelect;
 
-function notifiedTo(row: ApprovalRow, from: string): boolean {
+/** Was this forwarded invoice put to this number? */
+export function notifiedTo(row: ApprovalRow, from: string): boolean {
   try {
     const phone = toE164(from);
     return phone !== null && parseBillPayload(row).notifiedNumbers.includes(phone);
@@ -123,6 +124,49 @@ export async function decideBill(row: ApprovalRow, action: "approve" | "reject")
     if (err instanceof BillRecordError) return err.message;
     console.error("[bills] recording a bill failed:", err);
     return "I couldn't add the bill to Zoho Books just now. Please reply YES again in a moment.";
+  }
+}
+
+/**
+ * Record a forwarded invoice that's under the company's approval limit,
+ * without asking anyone. Returns null if it couldn't be added (Zoho isn't
+ * connected, Zoho refused it, or it was already handled); the row is then left
+ * pending, so the caller asks for a yes as usual.
+ */
+export async function autoRecordBill(
+  row: ApprovalRow,
+  limit: number,
+): Promise<BillRecordResult | null> {
+  const claimed = await claim(row, "approved");
+  if (!claimed) return null;
+  try {
+    const result = (await executeApproval(claimed)) as BillRecordResult;
+    logActivity({
+      orgId: row.orgId,
+      actor: "rule:approval_limit",
+      action: "approval:auto_approved",
+      entityType: "approval",
+      entityRef: row.id,
+      input: { limit },
+      output: { zohoBillId: result.billId, billNumber: result.billNumber },
+    }).catch(() => {});
+    return result;
+  } catch (err) {
+    await db
+      .update(approvalQueue)
+      .set({ status: "pending", reviewedAt: null })
+      .where(eq(approvalQueue.id, row.id));
+    console.error("[bills] couldn't add a bill under the approval limit:", err);
+    logActivity({
+      orgId: row.orgId,
+      actor: "rule:approval_limit",
+      action: "approval:auto_failed",
+      entityType: "approval",
+      entityRef: row.id,
+      output: { error: err instanceof Error ? err.message : String(err) },
+      success: false,
+    }).catch(() => {});
+    return null;
   }
 }
 

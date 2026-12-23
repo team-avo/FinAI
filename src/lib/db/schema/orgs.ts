@@ -1,4 +1,4 @@
-import { jsonb, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { createId } from "@/lib/db/utils";
 import { signupPlanEnum } from "./plans";
 
@@ -28,6 +28,14 @@ export const organizations = pgTable("organizations", {
    * plans were stored here: their sign-up's plan applies (see companyPlan).
    */
   plan: signupPlanEnum("plan"),
+  /**
+   * Expense approval limit in whole rupees: bills and expenses that total less
+   * than this are recorded without asking; this much or more waits for a yes.
+   * 0 means every bill waits for a yes. Null until someone picks one, which
+   * means the default (src/lib/settings/approval-limit.ts). Client invoices
+   * always wait for a yes, whatever this says.
+   */
+  approvalLimit: integer("approval_limit"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

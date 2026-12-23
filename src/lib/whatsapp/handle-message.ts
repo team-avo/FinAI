@@ -17,6 +17,8 @@ import { parseBillButton } from "@/lib/bills/payload";
 import { db } from "@/lib/db/client";
 import { aiConversations, aiMessages, type LockedStatementFile } from "@/lib/db/schema";
 import { resolvePendingJournalByText } from "@/lib/journals/drafts";
+import { sendSummaryNow } from "@/lib/summary/daily";
+import { parseReviewId, reviewAction, startReview } from "@/lib/summary/review";
 import { isReadableImage, runWhatsAppAgent, type WhatsAppImage, type WhatsAppPdf } from "./agent";
 import { downloadMedia, sendTextMessage, showTyping } from "./client";
 import {
@@ -38,6 +40,7 @@ import {
   redeemJoinCode,
   resolveSender,
 } from "./sender-links";
+import { handleSettings, parseSettingsId, parseSettingsText } from "./settings";
 import { transcribeAudio } from "./transcribe";
 import { welcomeText } from "./welcome";
 
@@ -70,7 +73,7 @@ export interface WhatsAppInbound {
   document?: WhatsAppMedia;
   audio?: WhatsAppMedia;
   voice?: WhatsAppMedia;
-  interactive?: { button_reply?: { id?: string } };
+  interactive?: { button_reply?: { id?: string }; list_reply?: { id?: string } };
   /** A tapped quick reply on a template message (e.g. the forwarded-invoice alert). */
   button?: { payload?: string; text?: string };
 }
@@ -201,6 +204,15 @@ async function answerLockedPdf(
     : { ...step, userText: `[Sent the password for ${locked.fileName}] ${step.userText}` };
 }
 
+/** The id of a tapped reply button or list row, or a template quick reply's payload. */
+function tappedId(message: WhatsAppInbound): string {
+  if (message.type === "interactive") {
+    return message.interactive?.button_reply?.id ?? message.interactive?.list_reply?.id ?? "";
+  }
+  if (message.type === "button") return message.button?.payload ?? "";
+  return "";
+}
+
 /** Messages FinAI replies to. Reactions, stickers and the like get no reply. */
 function willAnswer(message: WhatsAppInbound): boolean {
   switch (message.type) {
@@ -212,12 +224,19 @@ function willAnswer(message: WhatsAppInbound): boolean {
     case "voice":
       return true;
     case "interactive": {
-      const id = message.interactive?.button_reply?.id ?? "";
-      return id.startsWith("inv_") || parseBillButton(id) !== null;
+      const id = tappedId(message);
+      return (
+        id.startsWith("inv_") ||
+        parseBillButton(id) !== null ||
+        parseSettingsId(id) !== null ||
+        parseReviewId(id) !== null
+      );
     }
-    case "button":
-      // A YES / NO quick reply on the forwarded-invoice template.
-      return parseBillButton(message.button?.payload ?? "") !== null;
+    case "button": {
+      // A quick reply on a template: YES / NO on a forwarded invoice, or Review now.
+      const payload = message.button?.payload ?? "";
+      return parseBillButton(payload) !== null || parseReviewId(payload) !== null;
+    }
     default:
       return false;
   }
@@ -320,13 +339,8 @@ async function handle(message: WhatsAppInbound): Promise<void> {
 
   // YES / NO on a forwarded vendor invoice: a reply button, or a quick reply
   // on the template sent outside WhatsApp's 24-hour window.
-  const billButton = parseBillButton(
-    type === "interactive"
-      ? (message.interactive?.button_reply?.id ?? "")
-      : type === "button"
-        ? (message.button?.payload ?? "")
-        : "",
-  );
+  const tapped = tappedId(message);
+  const billButton = parseBillButton(tapped);
   if (billButton) {
     if (!canInvoice) {
       await reply(from, "You're not set up to add bills to the books on this number.");
@@ -335,11 +349,41 @@ async function handle(message: WhatsAppInbound): Promise<void> {
     await reply(from, await resolveBillApprovalById({ orgId, from, ...billButton }));
     return;
   }
+
+  // Review now on the daily summary (a button, or the template's quick reply),
+  // and Approve / Reject / Skip on each item it shows.
+  const review = parseReviewId(tapped);
+  if (review) {
+    if (!canInvoice) {
+      await reply(from, "You're not set up to approve invoices or bills on this number.");
+      return;
+    }
+    if ("start" in review) await startReview(orgId, from);
+    else await reviewAction({ orgId, from, ...review });
+    return;
+  }
   if (type === "button") return;
+
+  // SETTINGS: a tapped settings button or list row, or a typed settings line.
+  const settings =
+    parseSettingsId(tapped) ??
+    (type === "text" ? parseSettingsText(message.text?.body ?? "") : null);
+  if (settings) {
+    if (settings.kind === "summary_now") {
+      if (!canInvoice) {
+        await reply(from, "Daily summaries go to numbers with full access.");
+        return;
+      }
+      await sendSummaryNow(orgId, from);
+      return;
+    }
+    await handleSettings({ orgId, userId: sender.userId ?? null, canInvoice }, from, settings);
+    return;
+  }
 
   // Approve / Reject buttons on an invoice resolve it directly, without the AI.
   if (type === "interactive") {
-    const buttonId = message.interactive?.button_reply?.id ?? "";
+    const buttonId = tapped;
     if (!buttonId.startsWith("inv_approve:") && !buttonId.startsWith("inv_reject:")) return;
     if (!canInvoice) {
       await reply(from, "You're not set up to approve invoices on this number.");

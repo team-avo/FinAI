@@ -16,9 +16,11 @@ import {
   listReceivedAttachments,
   type ReceivedEmailEvent,
 } from "@/lib/email/inbound";
+import { getApprovalLimit, needsApproval, rupees } from "@/lib/settings/approval-limit";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { findConnectionForUserOrg } from "@/lib/zoho/auth";
 import { listZohoAccounts } from "@/lib/zoho/bills";
+import { autoRecordBill, recordedText } from "./decide";
 import {
   forwarderCandidates,
   gmailForwardingConfirmation,
@@ -431,6 +433,33 @@ export async function processBillEmail(e: BillEmail): Promise<void> {
       fileData: file?.data ?? null,
     })
     .where(eq(inboundBillEmails.id, email.id));
+
+  // Under the company's approval limit, with nothing that looks off: add it
+  // without asking, and say so to anyone already chatting with FinAI.
+  const limit = await getApprovalLimit(orgId);
+  if (!check.warnings.length && !needsApproval(invoice.total, limit)) {
+    const recorded = await autoRecordBill(approval, limit);
+    if (recorded) {
+      const note = `${recordedText(recorded)} It's under your ${rupees(limit)} approval limit, so I didn't ask. Reply SETTINGS to change the limit.`;
+      for (const to of recipients) await sendBillNote(to, note);
+      logActivity({
+        orgId,
+        actor: e.source === "gmail" ? "gmail" : "email",
+        action: "bill:received",
+        entityType: "approval",
+        entityRef: approval.id,
+        input: { forwardedBy, vendorEmail, subject: email.subject },
+        output: {
+          vendor: invoice.vendorName,
+          invoiceNumber: invoice.invoiceNumber,
+          total: invoice.total,
+          autoApproved: true,
+          limit,
+        },
+      }).catch(() => {});
+      return;
+    }
+  }
 
   const sent: string[] = [];
   for (const to of recipients) {

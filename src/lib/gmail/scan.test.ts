@@ -140,7 +140,11 @@ describe("scanGmailConnection", () => {
     google.searchGmail.mockResolvedValue(["m3", "m2", "m1"]);
     seen = ["gmail:c1:m2"];
     invoices = ["gmail:c1:m1"];
-    const result = await scanGmailConnection(conn());
+    // The search looks back a fixed number of days at most, so pin "now" to
+    // the day the inbox was connected or the expected start date drifts.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(later);
+    const result = await scanGmailConnection(conn()).finally(() => vi.useRealTimers());
 
     expect(google.searchGmail.mock.calls[0][1]).toContain(`after:${connectedAt.getTime() / 1000}`);
     expect(processBillEmail.mock.calls.map((c) => c[0].id)).toEqual(["gmail:c1:m1", "gmail:c1:m3"]);
