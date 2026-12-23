@@ -14,7 +14,7 @@ import { getOrgGstRates } from "@/lib/org-gst-rates";
 import { logActivity } from "@/lib/trpc/routers/activity";
 import { formatINR } from "@/lib/utils";
 import { sendApprovalButtons, sendDocument, uploadMedia } from "@/lib/whatsapp/client";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { notInZohoBooks, zohoBooks } from "@/lib/books";
 import { chooseGstTax } from "@/lib/zoho/gst";
 import {
   createZohoDraftInvoice,
@@ -111,9 +111,9 @@ export function buildDraftZohoInvoice(ctx: ZohoInvoiceToolContext) {
       "Use when the user asks to invoice/bill a client for an amount.",
     inputSchema: draftZohoInvoiceParams,
     execute: async (input: DraftZohoInvoiceInput) => {
-      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
       if (!conn) {
-        return "No Zoho Books connection for this business yet. Connect Zoho in the app (Settings → Integrations) first, then try again.";
+        return notInZohoBooks(ctx.orgId);
       }
 
       // Resolve the customer — never guess who to bill. A client id from

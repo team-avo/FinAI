@@ -7,7 +7,8 @@ import {
   journalLines,
   type ZohoConnection,
 } from "@/lib/db/schema";
-import { findConnectionForUserOrg, getFreshConnection } from "@/lib/zoho/auth";
+import { BOOKS_LABEL, getBooksSystem, zohoBooks } from "@/lib/books";
+import { getFreshConnection } from "@/lib/zoho/auth";
 import { zohoFetch, zohoFetchAll } from "@/lib/zoho/client";
 import type { ZohoChartOfAccount } from "@/lib/zoho/types";
 import {
@@ -292,9 +293,9 @@ export function zohoLedger(conn: ZohoConnection): Ledger {
 
 // ─── Picking the books ───────────────────────────────────────────────────────
 
-/** Zoho Books when anyone in the business has connected it, else FinAI's ledger. */
+/** Zoho Books when the company keeps its books there (see zohoBooks), else FinAI's ledger. */
 export async function ledgerForOrg(orgId: string, userId?: string | null): Promise<Ledger> {
-  const conn = await findConnectionForUserOrg(userId, orgId);
+  const conn = await zohoBooks(userId, orgId);
   return conn ? zohoLedger(conn) : finaiLedger(orgId);
 }
 
@@ -304,6 +305,13 @@ export async function ledgerForDraft(
   draft: { ledger: "zoho" | "finai"; zohoConnectionId?: string | null },
 ): Promise<Ledger> {
   if (draft.ledger === "finai") return finaiLedger(orgId);
+  // Drafted for Zoho, but the company has since moved its books elsewhere.
+  const system = await getBooksSystem(orgId);
+  if (system === "tally" || system === "finai") {
+    throw new Error(
+      `This journal was drafted for Zoho Books, but the company now keeps its books in ${BOOKS_LABEL[system]}. Reject it and send it again.`,
+    );
+  }
   if (!draft.zohoConnectionId)
     throw new Error("This journal was drafted for Zoho Books without a connection.");
   return zohoLedger(await getFreshConnection(draft.zohoConnectionId));

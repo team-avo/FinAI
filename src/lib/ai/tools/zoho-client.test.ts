@@ -5,7 +5,10 @@ const zoho = vi.hoisted(() => ({
   createZohoCustomer: vi.fn(),
 }));
 vi.mock("@/lib/zoho/invoices", () => zoho);
-vi.mock("@/lib/zoho/auth", () => ({ findConnectionForUserOrg: async () => ({ id: "c1" }) }));
+vi.mock("@/lib/books", () => ({
+  zohoBooks: async () => ({ id: "c1" }),
+  notInZohoBooks: async () => "",
+}));
 vi.mock("@/lib/trpc/routers/activity", () => ({ logActivity: async () => {} }));
 
 import { buildCreateZohoClient } from "./zoho-client";

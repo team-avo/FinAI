@@ -13,7 +13,10 @@ const enqueueApproval = vi.hoisted(() => vi.fn());
 const company = vi.hoisted(() => ({ gstRates: null as number[] | null }));
 
 vi.mock("@/lib/zoho/invoices", () => zoho);
-vi.mock("@/lib/zoho/auth", () => ({ findConnectionForUserOrg: async () => ({ id: "c1" }) }));
+vi.mock("@/lib/books", () => ({
+  zohoBooks: async () => ({ id: "c1" }),
+  notInZohoBooks: async () => "",
+}));
 vi.mock("@/lib/approvals/enqueue", () => ({ enqueueApproval }));
 vi.mock("@/lib/trpc/routers/activity", () => ({ logActivity: async () => {} }));
 vi.mock("@/lib/whatsapp/client", () => ({}));

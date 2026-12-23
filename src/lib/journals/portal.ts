@@ -5,9 +5,10 @@
  * the accounts FinAI's journals move (an Uber wallet, a loan from a director).
  */
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { zohoBooks } from "@/lib/books";
 import { db } from "@/lib/db/client";
 import { approvalQueue, chartOfAccounts, journalEntries, journalLines } from "@/lib/db/schema";
-import { booksConnection, isZohoNotFound } from "@/lib/zoho/books-connection";
+import { isZohoNotFound } from "@/lib/zoho/books-connection";
 import { zohoFetch, zohoFetchAll } from "@/lib/zoho/client";
 import {
   type AccountGroup,
@@ -143,10 +144,7 @@ export async function listJournals(
   userId: string | null | undefined,
   orgId: string,
 ): Promise<JournalsOverview> {
-  const [conn, approvals] = await Promise.all([
-    booksConnection(userId, orgId),
-    journalApprovals(orgId),
-  ]);
+  const [conn, approvals] = await Promise.all([zohoBooks(userId, orgId), journalApprovals(orgId)]);
   const postedIds = new Set(approvals.map((a) => postedJournalId(a.payload)).filter(Boolean));
   const pending = approvals
     .filter((a) => a.status === "pending")
@@ -213,7 +211,7 @@ export async function journalLinesFor(
   orgId: string,
   id: string,
 ): Promise<JournalLineView[] | null> {
-  const conn = await booksConnection(userId, orgId);
+  const conn = await zohoBooks(userId, orgId);
   if (conn) {
     if (!/^\d+$/.test(id)) return null;
     try {
@@ -288,10 +286,7 @@ export async function journalBalances(
   userId: string | null | undefined,
   orgId: string,
 ): Promise<AccountBalance[]> {
-  const [conn, approvals] = await Promise.all([
-    booksConnection(userId, orgId),
-    journalApprovals(orgId),
-  ]);
+  const [conn, approvals] = await Promise.all([zohoBooks(userId, orgId), journalApprovals(orgId)]);
   const wanted = balanceAccounts(approvals);
   if (!wanted.length) return [];
   const ledger = conn ? zohoLedger(conn) : finaiLedger(orgId);

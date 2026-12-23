@@ -1,7 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { logActivity } from "@/lib/trpc/routers/activity";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { notInZohoBooks, zohoBooks } from "@/lib/books";
 import { checkClientDetails, sameClientName, similarClientName } from "@/lib/zoho/client-details";
 import { createZohoCustomer, listZohoCustomers } from "@/lib/zoho/invoices";
 
@@ -50,9 +50,9 @@ export function buildCreateZohoClient(ctx: ZohoClientToolContext) {
       "all details once the user answers. Never invent a detail the user didn't give.",
     inputSchema: createZohoClientParams,
     execute: async (input: CreateZohoClientInput) => {
-      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
       if (!conn) {
-        return "No Zoho Books connection for this business yet. Connect Zoho in Settings → Integrations first.";
+        return notInZohoBooks(ctx.orgId);
       }
 
       const checked = checkClientDetails(input);

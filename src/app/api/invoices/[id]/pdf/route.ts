@@ -7,7 +7,8 @@ import { invoices, invoiceLines, organizations } from "@/lib/db/schema";
 import { and, eq, asc } from "drizzle-orm";
 import { InvoicePDF } from "@/lib/pdf/invoice-template";
 import { getSessionOrg } from "@/lib/auth/session-org";
-import { booksConnection, isZohoNotFound } from "@/lib/zoho/books-connection";
+import { zohoBooks } from "@/lib/books";
+import { isZohoNotFound } from "@/lib/zoho/books-connection";
 import { getZohoInvoicePdf } from "@/lib/zoho/invoices";
 
 export const runtime = "nodejs";
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const download = req.nextUrl.searchParams.get("download") === "1";
   const name = req.nextUrl.searchParams.get("name");
 
-  const conn = await booksConnection(sess.userId, ORG_ID);
+  const conn = await zohoBooks(sess.userId, ORG_ID);
   if (conn) {
     // Zoho invoice ids are digits; anything else can't be one of theirs.
     if (!/^\d+$/.test(id)) {

@@ -12,15 +12,13 @@ import {
 } from "@/lib/bank/categorise";
 import { formatRange } from "@/lib/bank/periods";
 import { logActivity } from "@/lib/trpc/routers/activity";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { notInZohoBooks, zohoBooks } from "@/lib/books";
 import type { BankStatementToolContext } from "./bank-statement";
 
 /**
  * Sorting bank lines into categories over WhatsApp: FinAI suggests, the user
  * corrects in chat, and nothing is recorded in Zoho Books until they say OK.
  */
-
-const NO_ZOHO = "No Zoho Books connection for this business yet. Connect Zoho in Settings first.";
 
 /** What the assistant does with a batch of suggestions. */
 export const SHOW_SUGGESTIONS =
@@ -57,8 +55,8 @@ export function buildSuggestBankCategories(ctx: BankStatementToolContext) {
       "you to sort or guess them. Nothing is recorded: show the suggestions to the user and wait for their OK.",
     inputSchema: suggestBankCategoriesParams,
     execute: async (input: z.infer<typeof suggestBankCategoriesParams>) => {
-      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
-      if (!conn) return NO_ZOHO;
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
+      if (!conn) return notInZohoBooks(ctx.orgId);
       let range = input.from && input.to ? { from: input.from, to: input.to } : null;
       let accountId = input.accountId;
       if (!range) {
@@ -117,8 +115,8 @@ export function buildChangeBankCategories(ctx: BankStatementToolContext) {
       if (!input.lineNumbers?.length && !input.counterparty) {
         return "Say which lines: give lineNumbers or a counterparty.";
       }
-      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
-      if (!conn) return NO_ZOHO;
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
+      if (!conn) return notInZohoBooks(ctx.orgId);
       const outcome = await changeCategories({
         orgId: ctx.orgId,
         conn,
@@ -157,8 +155,8 @@ export function buildRecordBankCategories(ctx: BankStatementToolContext) {
       "suggestions in this chat.",
     inputSchema: z.object({}),
     execute: async () => {
-      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
-      if (!conn) return NO_ZOHO;
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
+      if (!conn) return notInZohoBooks(ctx.orgId);
       const batch = await loadBatch(ctx.orgId);
       if (!batch.length)
         return "There are no suggested categories to record. Suggest categories first.";

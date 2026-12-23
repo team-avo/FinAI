@@ -18,7 +18,7 @@ import {
 } from "@/lib/email/inbound";
 import { getApprovalLimit, needsApproval, rupees } from "@/lib/settings/approval-limit";
 import { logActivity } from "@/lib/trpc/routers/activity";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { zohoBooks } from "@/lib/books";
 import { listZohoAccounts } from "@/lib/zoho/bills";
 import { autoRecordBill, recordedText } from "./decide";
 import {
@@ -298,7 +298,7 @@ export async function processBillEmail(e: BillEmail): Promise<void> {
 
   // Let Claude pick from the company's real expense accounts, when Zoho is connected.
   let expenseAccounts: string[] | undefined;
-  const conn = await findConnectionForUserOrg(forwarderUserId, orgId);
+  const conn = await zohoBooks(forwarderUserId, orgId);
   if (conn) {
     expenseAccounts = await listZohoAccounts(conn)
       .then((accounts) =>

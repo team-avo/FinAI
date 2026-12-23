@@ -5,7 +5,7 @@ import { formatDay, formatRange, indiaDate } from "@/lib/bank/periods";
 import { importStatementUpload } from "@/lib/bank/statement-import";
 import { findStatementUpload } from "@/lib/bank/statement-upload";
 import { logActivity } from "@/lib/trpc/routers/activity";
-import { findConnectionForUserOrg } from "@/lib/zoho/auth";
+import { notInZohoBooks, zohoBooks } from "@/lib/books";
 import { createZohoBankAccount, listZohoStatementAccounts } from "@/lib/zoho/bank";
 import { ZohoApiError } from "@/lib/zoho/client";
 import type { ZohoBankAccount } from "@/lib/zoho/types";
@@ -58,9 +58,9 @@ export function buildImportBankStatement(ctx: BankStatementToolContext) {
       if (!upload) {
         return "There's no statement waiting to be imported from this number. Ask the user to send the statement file (Excel, CSV or PDF).";
       }
-      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
       if (!conn) {
-        return "No Zoho Books connection for this business yet. Connect Zoho in Settings first.";
+        return notInZohoBooks(ctx.orgId);
       }
 
       const outcome = await importStatementUpload({
@@ -180,9 +180,9 @@ export function buildAddBankAccount(ctx: BankStatementToolContext) {
       "after the user has agreed to add that account by name. Then import the statement into it.",
     inputSchema: addBankAccountParams,
     execute: async (input: z.infer<typeof addBankAccountParams>) => {
-      const conn = await findConnectionForUserOrg(ctx.userId, ctx.orgId);
+      const conn = await zohoBooks(ctx.userId, ctx.orgId);
       if (!conn) {
-        return "No Zoho Books connection for this business yet. Connect Zoho in Settings first.";
+        return notInZohoBooks(ctx.orgId);
       }
       const existing = (await listZohoStatementAccounts(conn)).find(
         (a) => a.account_name.trim().toLowerCase() === input.name.trim().toLowerCase(),
