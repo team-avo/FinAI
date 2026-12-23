@@ -25,6 +25,10 @@ export interface DraftInvoiceLine {
   quantity?: number;
   /** Zoho tax or tax group for this line. An Indian GST-registered business needs one on every line. */
   taxId?: string;
+  /** On an update: the existing line this replaces, so Zoho keeps its other details. */
+  lineItemId?: string;
+  /** The line's HSN or SAC code. */
+  hsnOrSac?: string;
 }
 
 export interface CreateDraftInvoiceArgs {
@@ -157,11 +161,13 @@ export async function updateZohoDraftInvoice(
       notes: args.notes,
       reference_number: args.referenceNumber,
       line_items: args.lines?.map((l) => ({
+        line_item_id: l.lineItemId,
         name: l.name,
         description: l.description,
         rate: l.rate,
         quantity: l.quantity ?? 1,
         tax_id: l.taxId,
+        hsn_or_sac: l.hsnOrSac,
       })),
     },
   });

@@ -1,12 +1,14 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import type { inferRouterOutputs } from "@trpc/server";
+import { ChevronsUpDown, Plus, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { LinesEditor, newLine } from "@/components/portal/new-journal-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { applyBillEdit, type BillEdit, billEditSchema } from "@/lib/bills/edit";
 import { GST_RATES, type PurchaseInvoice } from "@/lib/bills/invoice";
 import { normaliseName } from "@/lib/journals/accounts";
@@ -19,6 +21,7 @@ import {
   toDraftInput,
 } from "@/lib/journals/form";
 import { trpc } from "@/lib/trpc/client";
+import type { AppRouter } from "@/lib/trpc/root";
 import { formatINR } from "@/lib/utils";
 
 /**
@@ -430,6 +433,307 @@ export function BillDraftEditor({
 
       <Problems items={problems} />
       <SaveBar saving={editBill.isPending} onSave={save} onCancel={onDone} />
+    </div>
+  );
+}
+
+type InvoiceDraft = inferRouterOutputs<AppRouter>["approvals"]["invoiceDraft"];
+
+interface InvoiceRow {
+  key: string;
+  lineItemId: string | null;
+  name: string;
+  description: string;
+  quantity: string;
+  rate: string;
+  /** The line's GST as Zoho names it; null for a line added here. */
+  tax: string | null;
+}
+
+let invoiceRowCount = 0;
+const invoiceRow = (l?: InvoiceDraft["lines"][number]): InvoiceRow => ({
+  key: `r${++invoiceRowCount}`,
+  lineItemId: l?.lineItemId ?? null,
+  name: l?.name ?? "",
+  description: l?.description ?? "",
+  quantity: String(l?.quantity ?? 1),
+  rate: l ? String(l.rate) : "",
+  tax: l?.tax ?? null,
+});
+
+/**
+ * A sales invoice drafted on WhatsApp, edited before it's emailed: the client
+ * and every line on it. Opens on the draft as Zoho has it now.
+ */
+export function InvoiceDraftEditor({
+  id,
+  payload,
+  onDone,
+}: {
+  id: string;
+  payload: Record<string, unknown>;
+  onDone: () => void;
+}) {
+  const draft = trpc.approvals.invoiceDraft.useQuery(
+    { id },
+    { staleTime: 0, retry: 1, refetchOnWindowFocus: false },
+  );
+  if (draft.error || !draft.data) {
+    return (
+      <div className="space-y-2 rounded-md border border-border p-3">
+        {draft.error ? (
+          <p role="alert" className="text-[12px] text-negative">
+            Couldn't load the invoice from Zoho: {draft.error.message}
+          </p>
+        ) : (
+          <p className="text-[12px] text-fg-muted">Loading the invoice from Zoho…</p>
+        )}
+        <Button size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+  return <InvoiceFields id={id} payload={payload} draft={draft.data} onDone={onDone} />;
+}
+
+function InvoiceFields({
+  id,
+  payload,
+  draft,
+  onDone,
+}: {
+  id: string;
+  payload: Record<string, unknown>;
+  draft: InvoiceDraft;
+  onDone: () => void;
+}) {
+  const utils = trpc.useUtils();
+  const uid = useId();
+  const startCustomerId = (payload.customerId as string) ?? "";
+  const [customerId, setCustomerId] = useState(startCustomerId);
+  const [customerName, setCustomerName] = useState((payload.customerName as string) ?? "");
+  const [custOpen, setCustOpen] = useState(false);
+  const [custFilter, setCustFilter] = useState("");
+  const [initial] = useState<InvoiceRow[]>(() =>
+    draft.lines.length ? draft.lines.map(invoiceRow) : [invoiceRow()],
+  );
+  const [rows, setRows] = useState<InvoiceRow[]>(initial);
+  const [problems, setProblems] = useState<string[]>([]);
+
+  const customers = trpc.zoho.listCustomers.useQuery();
+  const editInvoice = trpc.approvals.editInvoice.useMutation();
+  const filtered = (customers.data ?? []).filter((c) =>
+    c.name.toLowerCase().includes(custFilter.trim().toLowerCase()),
+  );
+
+  const setRow = (key: string, patch: Partial<InvoiceRow>) =>
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const lineAmount = (r: InvoiceRow) => {
+    const q = amount(r.quantity);
+    const rate = amount(r.rate);
+    return Number.isFinite(q) && Number.isFinite(rate) ? Math.round(q * rate * 100) / 100 : null;
+  };
+  const itemsTotal = rows.reduce((sum, r) => sum + (lineAmount(r) ?? 0), 0);
+  const firstTax = rows.find((r) => r.tax)?.tax ?? initial.find((r) => r.tax)?.tax ?? null;
+
+  const save = () => {
+    const found: string[] = [];
+    rows.forEach((r, i) => {
+      const label = `Item ${i + 1}`;
+      if (!r.name.trim()) found.push(`${label} needs a name.`);
+      const q = amount(r.quantity);
+      const rate = amount(r.rate);
+      if (!Number.isFinite(q) || q <= 0)
+        found.push(`${label}: the quantity must be more than zero.`);
+      if (!Number.isFinite(rate) || rate <= 0)
+        found.push(`${label}: the rate must be more than zero.`);
+    });
+    setProblems(found);
+    if (found.length) return;
+
+    const same = (a: InvoiceRow, b: InvoiceRow) =>
+      a.lineItemId === b.lineItemId &&
+      a.name.trim() === b.name.trim() &&
+      a.description.trim() === b.description.trim() &&
+      amount(a.quantity) === amount(b.quantity) &&
+      amount(a.rate) === amount(b.rate);
+    const linesChanged =
+      rows.length !== initial.length || rows.some((r, i) => !same(r, initial[i]));
+    const custChanged = !!customerId && customerId !== startCustomerId;
+    if (!linesChanged && !custChanged) {
+      onDone();
+      return;
+    }
+
+    editInvoice.mutate(
+      {
+        id,
+        customerId: custChanged ? customerId : undefined,
+        lines: rows.map((r) => ({
+          lineItemId: r.lineItemId ?? undefined,
+          name: r.name.trim(),
+          description: r.description.trim() || undefined,
+          quantity: amount(r.quantity),
+          rate: amount(r.rate),
+        })),
+      },
+      {
+        onSuccess: async (saved) => {
+          await utils.approvals.list.invalidate();
+          const total = (saved.payload as { total?: number } | null)?.total;
+          toast.success(
+            total != null
+              ? `Saved. The invoice now comes to ${formatINR(Number(total))}; check the PDF before approving.`
+              : "Saved. Check the PDF before approving.",
+          );
+          onDone();
+        },
+        onError: (err) => setProblems([err.message]),
+      },
+    );
+  };
+
+  const grid = "grid grid-cols-[minmax(0,1fr)_4.5rem_7rem_6.5rem_2rem] items-start gap-2";
+
+  return (
+    <div className="space-y-3 rounded-md border border-border p-3">
+      <div className="space-y-1">
+        <Label className="text-[11px]">Client</Label>
+        <Popover open={custOpen} onOpenChange={setCustOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 w-full justify-between text-[12px] font-normal"
+            >
+              {customerName || "Select a client"}
+              <ChevronsUpDown className="h-3.5 w-3.5 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="p-0 w-[var(--radix-popover-trigger-width)]" align="start">
+            <Input
+              autoFocus
+              placeholder="Search clients…"
+              value={custFilter}
+              onChange={(e) => setCustFilter(e.target.value)}
+              className="h-8 border-0 border-b rounded-none text-[12px]"
+            />
+            <div className="max-h-56 overflow-y-auto">
+              {customers.isLoading && (
+                <p className="px-3 py-2 text-[12px] text-fg-muted">Loading…</p>
+              )}
+              {customers.isError && (
+                <p className="px-3 py-2 text-[12px] text-negative">
+                  Couldn't load clients. The items can still be edited.
+                </p>
+              )}
+              {!customers.isLoading && !customers.isError && filtered.length === 0 && (
+                <p className="px-3 py-2 text-[12px] text-fg-muted">No clients found.</p>
+              )}
+              {filtered.map((c) => (
+                <button
+                  type="button"
+                  key={c.id}
+                  className="block w-full text-left px-3 py-1.5 text-[12px] hover:bg-bg-elevated"
+                  onClick={() => {
+                    setCustomerId(c.id);
+                    setCustomerName(c.name);
+                    setCustFilter("");
+                    setCustOpen(false);
+                  }}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      <div className="space-y-2">
+        <div className={`${grid} hidden text-[11px] font-medium text-fg-muted sm:grid`}>
+          <span>Item</span>
+          <span className="text-right">Qty</span>
+          <span className="text-right">{draft.isInclusiveTax ? "Rate incl. GST ₹" : "Rate ₹"}</span>
+          <span className="text-right">Amount</span>
+          <span />
+        </div>
+        {rows.map((r, i) => {
+          const amt = lineAmount(r);
+          return (
+            <div key={r.key} className={grid}>
+              <div className="min-w-0 space-y-1">
+                <Input
+                  aria-label={`Item ${i + 1} name`}
+                  value={r.name}
+                  maxLength={200}
+                  placeholder="What's being billed"
+                  onChange={(e) => setRow(r.key, { name: e.target.value })}
+                  className="text-[12px]"
+                />
+                <Input
+                  aria-label={`Item ${i + 1} description`}
+                  value={r.description}
+                  maxLength={2000}
+                  placeholder="Description (optional)"
+                  onChange={(e) => setRow(r.key, { description: e.target.value })}
+                  className="h-7 text-[11.5px]"
+                />
+                <p className="text-[11px] text-fg-subtle">
+                  {r.tax ?? (firstTax ? `${firstTax}, as the first item` : "No GST")}
+                </p>
+              </div>
+              <Input
+                aria-label={`Item ${i + 1} quantity`}
+                inputMode="decimal"
+                value={r.quantity}
+                onChange={(e) => setRow(r.key, { quantity: e.target.value })}
+                className="text-right text-[12px] tabular-nums"
+              />
+              <Input
+                aria-label={`Item ${i + 1} rate`}
+                inputMode="decimal"
+                value={r.rate}
+                placeholder="0.00"
+                onChange={(e) => setRow(r.key, { rate: e.target.value })}
+                className="text-right text-[12px] tabular-nums"
+              />
+              <p className="h-8 pt-1.5 text-right text-[12px] tabular-nums text-fg">
+                {amt != null ? formatINR(amt) : "—"}
+              </p>
+              <button
+                type="button"
+                aria-label={`Delete item ${i + 1}`}
+                title="Delete this item"
+                onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                disabled={rows.length <= 1}
+                className="flex h-8 w-8 items-center justify-center rounded text-fg-subtle hover:text-negative disabled:invisible"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 gap-1 text-[12px]"
+            onClick={() => setRows((rs) => [...rs, invoiceRow()])}
+            disabled={rows.length >= 25}
+          >
+            <Plus className="h-3.5 w-3.5" /> Add item
+          </Button>
+          <p id={`${uid}-total`} className="text-[12px] text-fg-muted">
+            Items <span className="font-semibold text-fg">{formatINR(itemsTotal)}</span>
+            {draft.isInclusiveTax ? " · GST included" : " · Zoho adds GST on top"}
+          </p>
+        </div>
+      </div>
+
+      <Problems items={problems} />
+      <SaveBar saving={editInvoice.isPending} onSave={save} onCancel={onDone} />
     </div>
   );
 }
