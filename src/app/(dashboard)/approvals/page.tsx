@@ -1,24 +1,17 @@
 "use client";
 
-import {
-  CheckCircle2,
-  ChevronsUpDown,
-  ClipboardList,
-  Clock,
-  MailWarning,
-  Pencil,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, ClipboardList, Clock, MailWarning, Pencil, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { BillDraftEditor, JournalDraftEditor } from "@/components/approvals/draft-editors";
+import {
+  BillDraftEditor,
+  InvoiceDraftEditor,
+  JournalDraftEditor,
+} from "@/components/approvals/draft-editors";
 import { ShimmerSkeleton } from "@/components/effects/shimmer-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { BouncedInvoice } from "@/lib/approvals/bounces";
 import { trpc } from "@/lib/trpc/client";
 import { cn, formatINR } from "@/lib/utils";
@@ -318,176 +311,7 @@ function InvoiceSendCardBody({
         className="w-full h-72 rounded-md border border-border bg-white"
       />
 
-      {editing && <InvoiceEditForm id={id} payload={payload} onDone={onDone} />}
-    </div>
-  );
-}
-
-/** The invoice's client, amount and description, opened on the invoice as it stands. */
-function InvoiceEditForm({
-  id,
-  payload,
-  onDone,
-}: {
-  id: string;
-  payload: Record<string, unknown>;
-  onDone: () => void;
-}) {
-  const utils = trpc.useUtils();
-  const [error, setError] = useState<string | null>(null);
-  const [customerId, setCustomerId] = useState((payload.customerId as string) ?? "");
-  const [customerName, setCustomerName] = useState((payload.customerName as string) ?? "");
-  // The editable amount is the line amount before tax, because that is what Zoho
-  // stores and adds tax to. Older rows don't carry it; blank then means "keep".
-  const currentAmount = payload.amount as number | undefined;
-  const [amount, setAmount] = useState(currentAmount != null ? String(currentAmount) : "");
-  const [description, setDescription] = useState((payload.description as string) ?? "");
-  const [custOpen, setCustOpen] = useState(false);
-  const [custFilter, setCustFilter] = useState("");
-
-  const customers = trpc.zoho.listCustomers.useQuery();
-
-  const editInvoice = trpc.approvals.editInvoice.useMutation({
-    onSuccess: async () => {
-      setError(null);
-      // Keep the form open (and Approve blocked) until the card shows the new version.
-      await utils.approvals.list.invalidate();
-      onDone();
-    },
-    onError: (e) => setError(e.message),
-  });
-
-  const filtered = (customers.data ?? []).filter((c) =>
-    c.name.toLowerCase().includes(custFilter.trim().toLowerCase()),
-  );
-
-  function save() {
-    const blankAmount = amount.trim() === "";
-    const amt = Number(amount);
-    if (blankAmount ? currentAmount != null : !Number.isFinite(amt) || amt <= 0) {
-      setError("Enter an amount greater than zero.");
-      return;
-    }
-    const amountChanged = !blankAmount && amt !== currentAmount;
-    const descChanged = description.trim() !== ((payload.description as string) ?? "").trim();
-    const custChanged = !!customerId && customerId !== ((payload.customerId as string) ?? "");
-    if (!amountChanged && !descChanged && !custChanged) {
-      onDone();
-      return;
-    }
-    setError(null);
-    editInvoice.mutate({
-      id,
-      customerId: custChanged ? customerId : undefined,
-      amount: amountChanged ? amt : undefined,
-      description: descChanged ? description.trim() : undefined,
-    });
-  }
-
-  return (
-    <div className="space-y-2 rounded-md border border-border p-3">
-      <div className="space-y-1">
-        <Label className="text-[11px]">Client</Label>
-        <Popover open={custOpen} onOpenChange={setCustOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 w-full justify-between text-[12px] font-normal"
-            >
-              {customerName || "Select a client"}
-              <ChevronsUpDown className="h-3.5 w-3.5 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="p-0 w-[var(--radix-popover-trigger-width)]" align="start">
-            <Input
-              autoFocus
-              placeholder="Search clients…"
-              value={custFilter}
-              onChange={(e) => setCustFilter(e.target.value)}
-              className="h-8 border-0 border-b rounded-none text-[12px]"
-            />
-            <div className="max-h-56 overflow-y-auto">
-              {customers.isLoading && (
-                <p className="px-3 py-2 text-[12px] text-fg-muted">Loading…</p>
-              )}
-              {customers.isError && (
-                <p className="px-3 py-2 text-[12px] text-negative">
-                  Couldn't load clients — amount and description are still editable.
-                </p>
-              )}
-              {!customers.isLoading && !customers.isError && filtered.length === 0 && (
-                <p className="px-3 py-2 text-[12px] text-fg-muted">No clients found.</p>
-              )}
-              {filtered.map((c) => (
-                <button
-                  type="button"
-                  key={c.id}
-                  className="block w-full text-left px-3 py-1.5 text-[12px] hover:bg-bg-elevated"
-                  onClick={() => {
-                    setCustomerId(c.id);
-                    setCustomerName(c.name);
-                    setCustFilter("");
-                    setCustOpen(false);
-                  }}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor={`amount-${id}`} className="text-[11px]">
-          Amount before tax (₹)
-        </Label>
-        <Input
-          id={`amount-${id}`}
-          type="number"
-          inputMode="decimal"
-          value={amount}
-          placeholder={currentAmount == null ? "Leave blank to keep the current amount" : ""}
-          onChange={(e) => setAmount(e.target.value)}
-          className="h-8 text-[12px]"
-        />
-        <p className="text-[11px] text-fg-muted">Zoho adds any tax for this client on top.</p>
-      </div>
-
-      <div className="space-y-1">
-        <Label className="text-[11px]">Description</Label>
-        <Input
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="h-8 text-[12px]"
-        />
-      </div>
-
-      {error && <p className="text-[12px] text-negative">{error}</p>}
-
-      <div className="flex items-center gap-2 pt-1">
-        <Button
-          size="sm"
-          className="h-7 text-[12px]"
-          onClick={save}
-          disabled={editInvoice.isPending}
-        >
-          {editInvoice.isPending ? "Saving…" : "Save changes"}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-7 text-[12px]"
-          onClick={() => {
-            setError(null);
-            onDone();
-          }}
-          disabled={editInvoice.isPending}
-        >
-          Cancel
-        </Button>
-      </div>
+      {editing && <InvoiceDraftEditor id={id} payload={payload} onDone={onDone} />}
     </div>
   );
 }

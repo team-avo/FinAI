@@ -12,6 +12,8 @@ const zoho = vi.hoisted(() => ({
   emails: [] as { billedTo: unknown; total: unknown; to: unknown }[],
   /** Runs after Zoho has applied an edit but before its reply arrives. */
   afterPut: async () => {},
+  /** The lines of the last edit sent to Zoho. */
+  putLines: [] as unknown[],
 }));
 
 vi.mock("@/lib/zoho/auth", () => ({ getFreshConnection: async () => ({ id: "c1" }) }));
@@ -26,17 +28,39 @@ vi.mock("@/lib/zoho/invoices", () => {
     updateZohoDraftInvoice: async (
       _conn: unknown,
       _id: string,
-      args: { customerId?: string; lines: { name: string; rate: number }[] },
+      args: {
+        customerId?: string;
+        lines: {
+          lineItemId?: string;
+          name: string;
+          description?: string;
+          rate: number;
+          quantity?: number;
+          taxId?: string;
+          hsnOrSac?: string;
+        }[];
+      },
     ) => {
+      zoho.putLines = args.lines;
       const customer = contacts.find((c) => c.contact_id === args.customerId);
+      const total = args.lines.reduce((sum, l) => sum + l.rate * (l.quantity ?? 1), 0);
       zoho.invoice = {
         ...zoho.invoice,
         ...(customer && {
           customer_id: customer.contact_id,
           customer_name: customer.contact_name,
         }),
-        line_items: args.lines,
-        total: args.lines[0].rate,
+        line_items: args.lines.map((l, i) => ({
+          line_item_id: l.lineItemId ?? `new${i}`,
+          name: l.name,
+          description: l.description,
+          rate: l.rate,
+          quantity: l.quantity ?? 1,
+          tax_id: l.taxId,
+          hsn_or_sac: l.hsnOrSac,
+        })),
+        sub_total: total,
+        total,
       };
       const reply = { ...zoho.invoice };
       await zoho.afterPut();
@@ -86,6 +110,7 @@ describe.skipIf(!process.env.DATABASE_URL)("approving an invoice while it is edi
 
   beforeEach(async () => {
     zoho.emails = [];
+    zoho.putLines = [];
     zoho.afterPut = async () => {};
     zoho.invoice = {
       invoice_id: "i1",
@@ -161,6 +186,80 @@ describe.skipIf(!process.env.DATABASE_URL)("approving an invoice while it is edi
       caller.approve({ id, seenEditedAt: "" }),
     ]);
     expect(zoho.emails).toHaveLength(1);
+  });
+
+  it("edits the invoice's items: updates one, deletes one, adds one", async () => {
+    zoho.invoice.line_items = [
+      {
+        line_item_id: "L1",
+        name: "Photo shoot",
+        rate: 5000,
+        quantity: 1,
+        tax_id: "igst18",
+        tax_name: "IGST18",
+        hsn_or_sac: "998386",
+      },
+      { line_item_id: "L2", name: "Editing", rate: 1500, quantity: 2, tax_id: "igst5" },
+    ];
+    expect(await caller.invoiceDraft({ id })).toEqual({
+      isInclusiveTax: false,
+      lines: [
+        {
+          lineItemId: "L1",
+          name: "Photo shoot",
+          description: "",
+          quantity: 1,
+          rate: 5000,
+          tax: "IGST18",
+        },
+        { lineItemId: "L2", name: "Editing", description: "", quantity: 2, rate: 1500, tax: null },
+      ],
+    });
+
+    await caller.editInvoice({
+      id,
+      lines: [
+        { lineItemId: "L1", name: "Photo shoot (half day)", quantity: 1, rate: 4000 },
+        { name: "Travel", description: "Cab to the venue", quantity: 1, rate: 800 },
+      ],
+    });
+    expect(zoho.putLines).toEqual([
+      {
+        lineItemId: "L1",
+        name: "Photo shoot (half day)",
+        description: undefined,
+        quantity: 1,
+        rate: 4000,
+        taxId: "igst18",
+        hsnOrSac: "998386",
+      },
+      {
+        lineItemId: undefined,
+        name: "Travel",
+        description: "Cab to the venue",
+        quantity: 1,
+        rate: 800,
+        taxId: "igst18",
+        hsnOrSac: undefined,
+      },
+    ]);
+    const { status, payload } = await stored();
+    expect(status).toBe("pending");
+    expect(payload).toMatchObject({
+      customerId: "alpha",
+      description: "Photo shoot (half day)",
+      amount: 4800,
+      total: 4800,
+    });
+    expect(payload.lastEditedAt).toBeTruthy();
+  });
+
+  it("refuses to save an invoice with no items", async () => {
+    await expect(caller.editInvoice({ id, lines: [] })).rejects.toThrow(
+      "An invoice needs at least one item.",
+    );
+    expect(zoho.putLines).toEqual([]);
+    expect((await stored()).payload.total).toBe(25000);
   });
 
   it("refuses to edit an invoice already sent from Zoho", async () => {
