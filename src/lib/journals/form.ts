@@ -7,7 +7,7 @@
 
 import { type NewAccountKind, normaliseName } from "./accounts";
 import { checkJournalLines, fromPaise, toPaise } from "./check";
-import type { JournalDraftInput } from "./drafts";
+import type { JournalDraftInput, JournalPayload } from "./drafts";
 
 export interface FormLine {
   key: string;
@@ -76,6 +76,25 @@ export function formTotals(lines: FormLine[]): {
     debit: fromPaise(debit),
     credit: fromPaise(credit),
     difference: fromPaise(debit - credit),
+  };
+}
+
+/** A held draft back in the form, to edit it before it's posted. */
+export function formFromDraft(
+  draft: Pick<JournalPayload, "date" | "narration" | "reference" | "lines">,
+): JournalForm {
+  return {
+    date: draft.date,
+    narration: draft.narration,
+    reference: draft.reference ?? "",
+    lines: draft.lines.map((l, i) => ({
+      key: `d${i}`,
+      account: l.accountName,
+      newKind: l.accountId ? null : (l.newKind ?? ""),
+      debit: l.debit > 0 ? String(l.debit) : "",
+      credit: l.credit > 0 ? String(l.credit) : "",
+      description: l.description ?? "",
+    })),
   };
 }
 

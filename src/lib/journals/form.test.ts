@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normaliseName } from "./accounts";
 import {
   type FormLine,
+  formFromDraft,
   formProblems,
   formTotals,
   indiaToday,
@@ -112,6 +113,65 @@ describe("the New journal form", () => {
     expect(formProblems(form, known)).toEqual([
       "Debits (₹275.00) and credits (₹250.00) don't match.",
     ]);
+  });
+
+  it("opens a held draft for editing and gives the same entry back", () => {
+    const form = formFromDraft({
+      date: "2026-12-17",
+      narration: "Swiggy wallet top-up of Rs 5,000; Rs 175 used for an order",
+      lines: [
+        {
+          accountId: null,
+          accountName: "Swiggy Wallet",
+          group: "asset",
+          newKind: "prepaid",
+          debit: 5000,
+          credit: 0,
+        },
+        {
+          accountId: "b1",
+          accountName: "HDFC Current",
+          group: "asset",
+          isCashOrBank: true,
+          debit: 0,
+          credit: 5000,
+        },
+        {
+          accountId: "e1",
+          accountName: "Travel Expense",
+          group: "expense",
+          debit: 175.5,
+          credit: 0,
+          description: "Order 81",
+        },
+        {
+          accountId: null,
+          accountName: "Swiggy Wallet",
+          group: "asset",
+          newKind: "prepaid",
+          debit: 0,
+          credit: 175.5,
+        },
+      ],
+    });
+    expect(form.reference).toBe("");
+    expect(form.lines.map((l) => [l.account, l.newKind, l.debit, l.credit])).toEqual([
+      ["Swiggy Wallet", "prepaid", "5000", ""],
+      ["HDFC Current", null, "", "5000"],
+      ["Travel Expense", null, "175.5", ""],
+      ["Swiggy Wallet", "prepaid", "", "175.5"],
+    ]);
+    expect(new Set(form.lines.map((l) => l.key)).size).toBe(4);
+    expect(formProblems(form, new Set([...known]))).toEqual([]);
+
+    const entry = toDraftInput(form);
+    expect(entry.lines).toEqual([
+      { account: "Swiggy Wallet", debit: 5000 },
+      { account: "HDFC Current", credit: 5000 },
+      { account: "Travel Expense", debit: 175.5, description: "Order 81" },
+      { account: "Swiggy Wallet", credit: 175.5 },
+    ]);
+    expect(entry.newAccounts).toEqual([{ name: "Swiggy Wallet", kind: "prepaid" }]);
   });
 
   it("dates entries in India's time zone", () => {

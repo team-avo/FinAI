@@ -104,6 +104,8 @@ export const journalPayload = z.object({
   /** The WhatsApp number that asked, digits only. Only it can answer YES. */
   requestedBy: z.string().nullable().optional(),
   userId: z.string().nullable().optional(),
+  /** When it was last changed on the Approvals page; Approve there checks it. */
+  lastEditedAt: z.string().optional(),
 });
 export type JournalPayload = z.infer<typeof journalPayload>;
 
@@ -203,15 +205,27 @@ export type DraftJournalResult =
       next: string;
     };
 
-/** Check the entry, match its accounts and hold it for the user's YES. */
-export async function draftJournal(
-  ctx: JournalContext,
+export type MatchedJournal =
+  | Extract<DraftJournalResult, { status: "needs_fix" | "unknown_accounts" }>
+  | {
+      status: "matched";
+      lines: JournalPayload["lines"];
+      changes: BalanceChange[];
+      warnings: string[];
+    };
+
+/**
+ * Check the entry's lines and match its accounts in the books it will post
+ * to. Shared by a new draft and an edit of a held one, so both are checked the
+ * same way.
+ */
+export async function matchJournal(
+  ledger: Ledger,
   input: JournalDraftInput,
-): Promise<DraftJournalResult> {
+): Promise<MatchedJournal> {
   const problems = checkJournalLines(input.lines);
   if (problems.length) return { status: "needs_fix", problems };
 
-  const ledger = await ledgerForOrg(ctx.orgId, ctx.userId);
   const accounts = await ledger.listAccounts();
   const opening = new Map(
     (input.newAccounts ?? []).map((a) => [
@@ -287,6 +301,21 @@ export async function draftJournal(
       (c) =>
         `${c.account} would go below zero (${showBalance(c.group, c.after ?? 0)}): more would come out of it than is in it. An amount may be off, or an earlier entry missing.`,
     );
+  return { status: "matched", lines, changes, warnings };
+}
+
+/** Check the entry, match its accounts and hold it for the user's YES. */
+export async function draftJournal(
+  ctx: JournalContext,
+  input: JournalDraftInput,
+): Promise<DraftJournalResult> {
+  const problems = checkJournalLines(input.lines);
+  if (problems.length) return { status: "needs_fix", problems };
+
+  const ledger = await ledgerForOrg(ctx.orgId, ctx.userId);
+  const matched = await matchJournal(ledger, input);
+  if (matched.status !== "matched") return matched;
+  const { lines, changes, warnings } = matched;
 
   const requestedBy = ctx.whatsappTo ? normalizePhone(ctx.whatsappTo) : null;
   const payload: JournalPayload = {
