@@ -165,7 +165,7 @@ export function ClientView({ id }: { id: string }) {
             <EmptyState
               icon={FileText}
               title="No invoices this year"
-              body={`Ask FinAI on WhatsApp to invoice ${client.name}; it waits in Approvals for your OK.`}
+              body={`Ask pency.ai on WhatsApp to invoice ${client.name}; it waits in Approvals for your OK.`}
             />
           ) : (
             <DataTable label={`Invoices for ${client.name}`}>

@@ -9,7 +9,7 @@ export const EXPENSE_SOURCE_LABEL: Record<ExpenseSource, string> = {
   upload: "Upload",
   bank_feed: "Bank / card",
   zoho: "Zoho Books",
-  manual: "FinAI portal",
+  manual: "pency.ai portal",
 };
 
 /** The order the "Came in by" filter lists them in. */

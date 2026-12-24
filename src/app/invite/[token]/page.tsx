@@ -24,7 +24,7 @@ function roleLabel(r?: string) {
 
 /**
  * Where an invite link lands: the approval email for a new company's owner,
- * or an owner inviting a teammate. Someone without a FinAI account chooses a
+ * or an owner inviting a teammate. Someone without a pency.ai account chooses a
  * password here and goes straight in; someone with one signs in to accept.
  */
 export default function InvitePage() {
@@ -50,14 +50,14 @@ export default function InvitePage() {
   );
   const newOwner = data?.role === "owner" && !data.hasAccount;
 
-  let title = "Join FinAI";
+  let title = "Join pency.ai";
   let sub: React.ReactNode = "Loading your invitation…";
   if (!info.isLoading) {
     if (!data) sub = "This link isn't valid. Check you copied all of it.";
-    else if (data.expired) sub = "This link has expired. Ask the FinAI team for a new one.";
+    else if (data.expired) sub = "This link has expired. Ask the pency.ai team for a new one.";
     else if (data.status !== "pending") sub = "This link has already been used. Sign in instead.";
     else if (newOwner) {
-      title = "Welcome to FinAI";
+      title = "Welcome to pency.ai";
       sub = (
         <>
           <b className="text-fg">{data.orgName}</b> is approved. Set a password to sign in.
@@ -84,7 +84,7 @@ export default function InvitePage() {
       <div className="relative z-10 w-full max-w-sm px-4">
         <div className="mb-8 text-center">
           <span className="font-mono text-2xl font-bold tracking-tight text-fg">
-            Fin<span className="text-accent">AI</span>
+            pency<span className="text-accent">.ai</span>
           </span>
           <h1 className="mt-3 text-[19px] font-semibold text-fg">{title}</h1>
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-fg-muted">{sub}</p>
@@ -121,7 +121,7 @@ export default function InvitePage() {
             ) : data.hasAccount ? (
               <div className="space-y-3">
                 <p className="text-sm text-fg-muted">
-                  You already have a FinAI account. Sign in with{" "}
+                  You already have a pency.ai account. Sign in with{" "}
                   <b className="text-fg">{data.email}</b> to accept.
                 </p>
                 <Button asChild className={`w-full ${s.submit}`}>

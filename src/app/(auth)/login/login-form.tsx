@@ -30,7 +30,7 @@ export function LoginForm() {
     // Full page reload ensures the fresh session cookie is sent with the
     // first server request — router.push() races with cookie registration.
     // With no page asked for, /login/continue picks the landing page: the admin
-    // portal for FinAI's super admins, the customer dashboard for everyone else.
+    // portal for pency.ai's super admins, the customer dashboard for everyone else.
     const params = new URLSearchParams(window.location.search);
     const callbackUrl = params.get("callbackUrl");
     const dest =

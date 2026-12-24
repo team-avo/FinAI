@@ -1,5 +1,5 @@
 /**
- * Plain-English lines for FinAI's activity log (ai_activity_log), for the
+ * Plain-English lines for pency.ai's activity log (ai_activity_log), for the
  * customer portal. Only a few known fields are read from an entry's input and
  * output; raw error text and anything else in the log is never shown.
  */
@@ -17,7 +17,7 @@ export interface ActivityEntry {
 }
 
 export type ActivityKind = "invoice" | "bill" | "approval" | "team" | "insight" | "setup" | "other";
-export type ActivitySource = "WhatsApp" | "Web" | "Automatic" | "You" | "FinAI";
+export type ActivitySource = "WhatsApp" | "Web" | "Automatic" | "You" | "pency.ai";
 
 export interface ActivityLine {
   id: string;
@@ -54,7 +54,7 @@ export function activitySource(actor: string): ActivitySource {
   if (actor === "ai_web") return "Web";
   if (actor === "cron") return "Automatic";
   if (actor.startsWith("user:")) return "You";
-  return "FinAI";
+  return "pency.ai";
 }
 
 export function describeActivity(e: ActivityEntry): ActivityLine {

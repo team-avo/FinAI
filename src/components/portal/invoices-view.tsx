@@ -190,7 +190,7 @@ export function InvoicesView() {
           <EmptyState
             icon={FileText}
             title="No invoices this year"
-            body="Message FinAI on WhatsApp, e.g. “Invoice Sharma Textiles ₹45,000 for the March retainer”. It drafts the invoice and waits for your approval."
+            body="Message pency.ai on WhatsApp, e.g. “Invoice Sharma Textiles ₹45,000 for the March retainer”. It drafts the invoice and waits for your approval."
             action={
               books.data._source === "db" && (
                 <PrimaryLink href="/settings?tab=integrations">Connect Zoho Books</PrimaryLink>

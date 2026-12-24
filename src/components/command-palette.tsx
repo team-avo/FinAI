@@ -21,7 +21,7 @@ import { useCallback, useEffect, useState } from "react";
 const NAVIGATION = [
   { label: "Home", icon: House, href: "/dashboard" },
   { label: "Approvals", icon: ClipboardList, href: "/approvals" },
-  { label: "FinAI activity", icon: Sparkles, href: "/activity" },
+  { label: "pency.ai activity", icon: Sparkles, href: "/activity" },
   { label: "Clients", icon: Users, href: "/clients" },
   { label: "Invoices", icon: FileText, href: "/invoices" },
   { label: "Payments received", icon: Wallet, href: "/payments" },
@@ -116,7 +116,7 @@ export function CommandPalette() {
           </CommandList>
 
           <div className="border-t border-border px-3 py-2 flex items-center justify-between">
-            <span className="text-[11px] text-fg-subtle font-mono">FinAI command center</span>
+            <span className="text-[11px] text-fg-subtle font-mono">pency.ai command center</span>
             <span className="text-[11px] text-fg-subtle flex items-center gap-2">
               <kbd className="rounded border border-border px-1 text-[10px] font-mono">↑↓</kbd>
               navigate

@@ -431,7 +431,7 @@ function IntegrationsTab() {
   const [disconnecting, setDisconnecting] = useState(false);
 
   async function handleDisconnect() {
-    if (!confirm("Disconnect Zoho Books? Dashboard will fall back to FinAI's own data.")) return;
+    if (!confirm("Disconnect Zoho Books? Dashboard will fall back to pency.ai's own data.")) return;
     setDisconnecting(true);
     try {
       const res = await fetch("/api/zoho/disconnect", { method: "POST" });
@@ -459,7 +459,7 @@ function IntegrationsTab() {
           </CardTitle>
           <CardDescription>
             Pull live invoices, expenses, and bank balances from your Zoho Books org. Without it,
-            the dashboard shows data from FinAI's own ledger (built from AI tool calls).
+            the dashboard shows data from pency.ai's own ledger (built from AI tool calls).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -504,7 +504,7 @@ function IntegrationsTab() {
               <div className="flex items-start gap-3 rounded border border-border bg-bg-muted/30 p-3">
                 <AlertCircle className="h-4 w-4 text-fg-muted shrink-0 mt-0.5" />
                 <div className="text-[13px] text-fg-muted">
-                  Not connected. The dashboard is reading from FinAI's local ledger.
+                  Not connected. The dashboard is reading from pency.ai's local ledger.
                 </div>
               </div>
               <Button size="sm" asChild>

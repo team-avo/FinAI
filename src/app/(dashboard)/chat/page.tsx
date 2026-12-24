@@ -27,7 +27,7 @@ export default function ChatPage() {
             <Bot className="h-7 w-7 text-accent" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold text-fg">FinAI Assistant</h1>
+            <h1 className="text-lg font-semibold text-fg">pency.ai Assistant</h1>
             <p className="text-[13px] text-fg-muted mt-0.5">
               Your AI-powered accounting assistant
             </p>

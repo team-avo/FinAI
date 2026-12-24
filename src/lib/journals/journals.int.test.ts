@@ -68,7 +68,7 @@ describe.skipIf(!process.env.DATABASE_URL)("journal entries in FinAI's own books
     const drafted = await run("draftJournalEntry", topUpAndRides);
     expect(drafted).toMatchObject({
       status: "drafted",
-      postsTo: "FinAI's books",
+      postsTo: "pency.ai's books",
       entry: [
         "Dr Rapido Wallet (new account) ₹5,000.00",
         "Cr Bank Account ₹5,000.00",
@@ -92,7 +92,7 @@ describe.skipIf(!process.env.DATABASE_URL)("journal entries in FinAI's own books
 
     const reply = await answer("approve");
     expect(reply).toBe(
-      "✅ Posted the journal to FinAI's books: Rapido wallet top-up and rides.\nRapido Wallet now has ₹4,000.00.",
+      "✅ Posted the journal to pency.ai's books: Rapido wallet top-up and rides.\nRapido Wallet now has ₹4,000.00.",
     );
     expect(await entriesPosted()).toBe(1);
     expect(await wallet()).toMatchObject([{ code: "1601", type: "asset" }]);
@@ -164,7 +164,7 @@ describe.skipIf(!process.env.DATABASE_URL)("journal entries in FinAI's own books
     expect(pending).toHaveLength(1);
 
     expect(await answer("approve")).toBe(
-      "✅ Posted the journal to FinAI's books: Owner put in capital.\nCapital Account now has ₹2,00,000.00.",
+      "✅ Posted the journal to pency.ai's books: Owner put in capital.\nCapital Account now has ₹2,00,000.00.",
     );
   });
 
@@ -182,7 +182,7 @@ describe.skipIf(!process.env.DATABASE_URL)("journal entries in FinAI's own books
       warnings: [],
     });
     expect(await answer("approve")).toBe(
-      "✅ Posted the journal to FinAI's books: Owner's drawings.\nOwner's Drawings now has ₹20,000.00 Dr.",
+      "✅ Posted the journal to pency.ai's books: Owner's drawings.\nOwner's Drawings now has ₹20,000.00 Dr.",
     );
   });
 

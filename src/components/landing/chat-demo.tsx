@@ -101,10 +101,10 @@ export function ChatDemo() {
       <div className={`${s.waHead} ${s.waHeadPhone}`}>
         <ArrowLeft size={18} />
         <span className={s.waAvatar} aria-hidden="true">
-          Fi
+          P
         </span>
         <span className={s.waWho}>
-          <span className={s.waName}>FinAI</span>
+          <span className={s.waName}>pency.ai</span>
           <span className={s.waStatus}>{typing ? "typing…" : "online"}</span>
         </span>
         <span className={s.waIcons} aria-hidden="true">
@@ -182,7 +182,7 @@ function Bubble({ m }: { m: Msg }) {
           <div className={s.waShot}>
             <Image
               src="/landing/pnl-sample-nov.png"
-              alt="FinAI's P&L picture for November: ₹9,77,500 net profit, money in against money out, and spending by category"
+              alt="pency.ai's P&L picture for November: ₹9,77,500 net profit, money in against money out, and spending by category"
               width={1080}
               height={1718}
               sizes="260px"

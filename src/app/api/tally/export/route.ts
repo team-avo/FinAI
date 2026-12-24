@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * The company's FinAI books for a date range as a TallyPrime import file:
+ * The company's pency.ai books for a date range as a TallyPrime import file:
  * `?file=ledgers` (import first, under Masters) or `?file=vouchers` (then
  * under Transactions), with `from` and `to` as YYYY-MM-DD, India time.
  */

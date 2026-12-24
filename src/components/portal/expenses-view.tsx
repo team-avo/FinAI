@@ -245,7 +245,7 @@ export function ExpensesView() {
           <EmptyState
             icon={Receipt}
             title="No bills yet"
-            body="Send FinAI a photo or PDF of any bill on WhatsApp. It reads the vendor, GSTIN, invoice number and tax, and records it."
+            body="Send pency.ai a photo or PDF of any bill on WhatsApp. It reads the vendor, GSTIN, invoice number and tax, and records it."
           />
         ) : shown.length === 0 ? (
           <p className="py-10 text-center text-[13px] text-fg-muted">No bills match.</p>

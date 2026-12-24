@@ -16,7 +16,7 @@ import { logActivity } from "./activity";
  * Settings → Integrations → Connect WhatsApp.
  *
  * Owners and accountants can link their own number with a one-time joining
- * code (a wa.me link and QR code that pre-fill a short message to FinAI's
+ * code (a wa.me link and QR code that pre-fill a short message to pency.ai's
  * number: who they are, the company's details and plan, and the code) and
  * see the org's linked numbers, masked. Owners can also make a code for a
  * teammate with the access they choose, and remove any number; an accountant
@@ -25,7 +25,7 @@ import { logActivity } from "./activity";
  * Full numbers never leave the server: the list shows the last 4 digits.
  */
 
-/** FinAI's WhatsApp number, digits only, or null when it isn't set. */
+/** pency.ai's WhatsApp number, digits only, or null when it isn't set. */
 function finaiNumber(): string | null {
   const digits = normalizePhone(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "");
   return digits.length >= 8 ? digits : null;
@@ -39,7 +39,7 @@ const createCodeInput = z.discriminatedUnion("for", [
   // An owner makes a code for someone else, with the access they pick.
   z.object({
     for: z.literal("teammate"),
-    /** The team member it's for, when they have a FinAI login. */
+    /** The team member it's for, when they have a pency.ai login. */
     userId: z.string().min(1).nullish(),
     canInvoice: z.boolean(),
   }),
@@ -96,7 +96,7 @@ export const whatsappRouter = router({
     if (!number) {
       throw new TRPCError({
         code: "PRECONDITION_FAILED",
-        message: "FinAI's WhatsApp number isn't configured yet (NEXT_PUBLIC_WHATSAPP_NUMBER).",
+        message: "pency.ai's WhatsApp number isn't configured yet (NEXT_PUBLIC_WHATSAPP_NUMBER).",
       });
     }
 

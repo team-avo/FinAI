@@ -194,8 +194,8 @@ export function ClientsView() {
             title="No clients yet"
             body={
               books.data._source === "zoho"
-                ? "Clients you add in Zoho Books, or invoice through FinAI on WhatsApp, show up here."
-                : "Clients appear here when you invoice them through FinAI on WhatsApp. Connect Zoho Books to bring in everyone you already bill."
+                ? "Clients you add in Zoho Books, or invoice through pency.ai on WhatsApp, show up here."
+                : "Clients appear here when you invoice them through pency.ai on WhatsApp. Connect Zoho Books to bring in everyone you already bill."
             }
             action={
               books.data._source === "db" && (

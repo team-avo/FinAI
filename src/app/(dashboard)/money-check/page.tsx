@@ -101,11 +101,11 @@ export default function MoneyCheckPage() {
       {/* Agent header */}
       <div className="flex items-start gap-3">
         <div className="size-10 rounded-xl bg-accent grid place-items-center text-accent-fg font-bold shrink-0 shadow-glow">
-          Fi
+          P
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-base font-semibold text-fg">FinAI</h1>
+            <h1 className="text-base font-semibold text-fg">pency.ai</h1>
             <span className="text-[11px] font-mono text-emerald-500 flex items-center gap-1">
               <Sparkles className="size-3" /> your money brain
             </span>
@@ -134,7 +134,7 @@ export default function MoneyCheckPage() {
 
       <p className="text-[11px] text-fg-muted font-mono leading-relaxed pt-1">
         The agent proposes; you decide with a tap. Items marked “Soon” unlock as we connect the bank feed,
-        payments, and a lending partner — FinAI never holds your money.
+        payments, and a lending partner — pency.ai never holds your money.
       </p>
     </div>
   );

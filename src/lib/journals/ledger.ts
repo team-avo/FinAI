@@ -89,7 +89,7 @@ function finaiAccount(row: typeof chartOfAccounts.$inferSelect): LedgerAccount {
 export function finaiLedger(orgId: string): Ledger {
   return {
     kind: "finai",
-    label: "FinAI's books",
+    label: "pency.ai's books",
 
     async listAccounts() {
       const rows = await db.select().from(chartOfAccounts).where(eq(chartOfAccounts.orgId, orgId));

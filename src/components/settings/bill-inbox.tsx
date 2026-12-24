@@ -76,7 +76,7 @@ export function BillInboxCard() {
           Forward invoices by email
         </CardTitle>
         <CardDescription>
-          Forward a vendor's invoice email to your company's FinAI address. FinAI reads the PDF,
+          Forward a vendor's invoice email to your company's pency.ai address. pency.ai reads the PDF,
           checks the GST, and asks on WhatsApp whether to add it to your books. Say YES and it goes
           into Zoho Books as a bill, with the invoice attached.
         </CardDescription>

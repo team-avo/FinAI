@@ -95,11 +95,11 @@ const PLAN_LABEL: Record<string, string> = { basic: "Basic", pro: "Pro", exclusi
  * request, and aren't trusted (they can be edited before it's sent). Lines
  * FinAI has nothing for are left out.
  *
- *   Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.
+ *   Hi pency.ai, I'm Asha Rao from Acme Traders, and here are my organization details.
  *
  * or, from a teammate:
  *
- *   Hi FinAI, I'm Ravi Kumar, a team member at Acme Traders, and I'm joining
+ *   Hi pency.ai, I'm Ravi Kumar, a team member at Acme Traders, and I'm joining
  *   FinAI on WhatsApp as well. Here are my organization details.
  *
  * then:
@@ -119,10 +119,10 @@ export function joinMessage(code: string, who: JoinDetails): string {
   const plan = PLAN_LABEL[who.plan ?? ""];
 
   const intro = who.teammate
-    ? `Hi FinAI, I'm ${name ? `${name}, ` : ""}a team member at ${org || "my company"}, and I'm joining FinAI on WhatsApp as well. Here are my organization details.`
+    ? `Hi pency.ai, I'm ${name ? `${name}, ` : ""}a team member at ${org || "my company"}, and I'm joining pency.ai on WhatsApp as well. Here are my organization details.`
     : name
-      ? `Hi FinAI, I'm ${name}${org ? ` from ${org}` : ""}, and here are my organization details.`
-      : `Hi FinAI, I'm joining ${org || "my company"} on FinAI, and here are my organization details.`;
+      ? `Hi pency.ai, I'm ${name}${org ? ` from ${org}` : ""}, and here are my organization details.`
+      : `Hi pency.ai, I'm joining ${org || "my company"} on pency.ai, and here are my organization details.`;
   const details = [
     org && `Company: ${org}`,
     gstin && `GSTIN: ${gstin}`,

@@ -64,11 +64,11 @@ async function claim(row: ApprovalRow, status: "approved" | "rejected") {
 export function recordedText(r: BillRecordResult): string {
   if (r.books) {
     if (r.alreadyExisted) {
-      return `${r.vendorName}'s bill ${r.billNumber} is already in FinAI's books, so I didn't add it again.`;
+      return `${r.vendorName}'s bill ${r.billNumber} is already in pency.ai's books, so I didn't add it again.`;
     }
     const under = r.accountName ? `, under ${r.accountName}` : "";
     const tally = r.books === "tally" ? " It will be in your next TallyPrime import file." : "";
-    return `✅ Added bill ${r.billNumber} from ${r.vendorName} for ${formatINR(r.total)} to FinAI's books${under}.${tally}`;
+    return `✅ Added bill ${r.billNumber} from ${r.vendorName} for ${formatINR(r.total)} to pency.ai's books${under}.${tally}`;
   }
   if (r.alreadyExisted) {
     return `${r.vendorName}'s bill ${r.billNumber} is already in Zoho Books, so I didn't add it again.`;

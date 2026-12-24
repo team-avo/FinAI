@@ -168,7 +168,7 @@ export function SignupsConsole() {
         <div>
           <p className={a.crumb}>Customers</p>
           <h1 className={a.h1}>Company sign-ups</h1>
-          <p className={a.sub}>Every company that signed up on the FinAI landing page.</p>
+          <p className={a.sub}>Every company that signed up on the pency.ai landing page.</p>
         </div>
         <button
           type="button"
@@ -412,7 +412,7 @@ function ApproveBox({ row, onChange }: { row: Row; onChange: (row: Row) => void 
       {confirming ? (
         <>
           <p className={a.approveText}>
-            This creates <b>{row.companyName}</b>’s FinAI account and emails <b>{row.email}</b> a
+            This creates <b>{row.companyName}</b>’s pency.ai account and emails <b>{row.email}</b> a
             link to set their password.
           </p>
           <div className={a.approveBtns}>
@@ -740,7 +740,7 @@ function SignupDrawer({
                 <h3 className={a.blockTitle}>How they work today</h3>
                 {fields([
                   ["Accounting software", row.accountingSoftware],
-                  ["People who'll use FinAI", row.teamSize],
+                  ["People who'll use pency.ai", row.teamSize],
                   ["Invoices per month", row.invoicesPerMonth],
                 ])}
               </section>

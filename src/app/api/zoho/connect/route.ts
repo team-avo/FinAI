@@ -18,7 +18,7 @@ function signState(payload: string) {
 /**
  * Start the Zoho OAuth flow.
  *
- * Requires an authenticated FinAI session (we need to know which user to
+ * Requires an authenticated pency.ai session (we need to know which user to
  * attribute the connection to). Builds a signed `state` so the callback can
  * verify the redirect came from us and trust the embedded userId/orgId.
  */
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     url.searchParams.set("tab", "integrations");
     url.searchParams.set(
       "zoho_error",
-      "Zoho Books isn't set up on this server yet. Please contact FinAI support.",
+      "Zoho Books isn't set up on this server yet. Please contact pency.ai support.",
     );
     return NextResponse.redirect(url);
   }

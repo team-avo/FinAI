@@ -21,8 +21,8 @@ const appMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "FinAI",
-    template: "%s · FinAI",
+    default: "pency.ai",
+    template: "%s · pency.ai",
   },
   description: "AI-first accounting for modern businesses.",
 };

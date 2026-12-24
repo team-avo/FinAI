@@ -78,7 +78,7 @@ describe("parseJoinCode", () => {
   it("reads the message the wa.me link pre-fills", () => {
     expect(
       parseJoinCode(
-        "Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.\n\nCompany: Acme Traders\nGSTIN: 09AAKCT4821M1ZT\nLocation: Noida, Uttar Pradesh\nPlan: Pro\n\nMy joining code is K7QW-2MHD.",
+        "Hi pency.ai, I'm Asha Rao from Acme Traders, and here are my organization details.\n\nCompany: Acme Traders\nGSTIN: 09AAKCT4821M1ZT\nLocation: Noida, Uttar Pradesh\nPlan: Pro\n\nMy joining code is K7QW-2MHD.",
       ),
     ).toBe("K7QW2MHD");
   });
@@ -88,7 +88,7 @@ describe("parseJoinCode", () => {
       "Hello, joining code: k7qw2mhd",
       "my join code is K7QW 2MHD thanks",
       "Joining code K7QW-2MHD",
-      "Hi FinAI\nMy joining code is K7QW-2MHD!",
+      "Hi pency.ai\nMy joining code is K7QW-2MHD!",
     ]) {
       expect(parseJoinCode(text)).toBe("K7QW2MHD");
     }
@@ -163,7 +163,7 @@ describe("joinMessage", () => {
   it("introduces the person, lists the company's details and plan, then gives the code", () => {
     expect(joinMessage("K7QW2MHD", { name: "Asha Rao", ...acme })).toBe(
       [
-        "Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.",
+        "Hi pency.ai, I'm Asha Rao from Acme Traders, and here are my organization details.",
         "",
         "Company: Acme Traders",
         "GSTIN: 09AAKCT4821M1ZT",
@@ -178,7 +178,7 @@ describe("joinMessage", () => {
   it("introduces a teammate as a team member, with the same details", () => {
     expect(joinMessage("K7QW2MHD", { name: "Ravi Kumar", teammate: true, ...acme })).toBe(
       [
-        "Hi FinAI, I'm Ravi Kumar, a team member at Acme Traders, and I'm joining FinAI on WhatsApp as well. Here are my organization details.",
+        "Hi pency.ai, I'm Ravi Kumar, a team member at Acme Traders, and I'm joining pency.ai on WhatsApp as well. Here are my organization details.",
         "",
         "Company: Acme Traders",
         "GSTIN: 09AAKCT4821M1ZT",
@@ -190,9 +190,9 @@ describe("joinMessage", () => {
     );
   });
 
-  it("leaves the name out for a teammate who isn't on FinAI", () => {
+  it("leaves the name out for a teammate who isn't on pency.ai", () => {
     expect(joinMessage("K7QW2MHD", { name: null, teammate: true, ...acme })).toMatch(
-      /^Hi FinAI, I'm a team member at Acme Traders, and I'm joining FinAI on WhatsApp as well\./,
+      /^Hi pency\.ai, I'm a team member at Acme Traders, and I'm joining pency\.ai on WhatsApp as well\./,
     );
   });
 
@@ -200,12 +200,12 @@ describe("joinMessage", () => {
     expect(parseJoinCode(joinMessage("K7QW2MHD", { teammate: true, ...acme }))).toBe("K7QW2MHD");
   });
 
-  it("leaves out details FinAI doesn't have", () => {
+  it("leaves out details pency.ai doesn't have", () => {
     expect(
       joinMessage("K7QW2MHD", { name: "Asha Rao", orgName: "Acme Traders", plan: "trial" }),
     ).toBe(
       [
-        "Hi FinAI, I'm Asha Rao from Acme Traders, and here are my organization details.",
+        "Hi pency.ai, I'm Asha Rao from Acme Traders, and here are my organization details.",
         "",
         "Company: Acme Traders",
         "",
@@ -227,7 +227,7 @@ describe("joinMessage", () => {
 });
 
 describe("waJoinLink", () => {
-  it("opens a chat with FinAI with the join message typed in", () => {
+  it("opens a chat with pency.ai with the join message typed in", () => {
     const link = waJoinLink("+91 98000 00000", "K7QW2MHD", { name: "Asha", orgName: "Acme" });
     expect(link.startsWith("https://wa.me/919800000000?text=")).toBe(true);
     expect(decodeURIComponent(link.split("?text=")[1])).toBe(
