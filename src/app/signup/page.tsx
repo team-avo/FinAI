@@ -43,7 +43,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
           ? (plan as (typeof PLAN_IDS)[number])
           : undefined,
         signInOnly: !signedIn && one(sp.mode) === "signin",
-        zoho: zoho === "connected" || zoho === "failed" ? zoho : null,
+        zoho: zoho === "connected" || zoho === "failed" || zoho === "no_books" ? zoho : null,
       }}
     />
   );
