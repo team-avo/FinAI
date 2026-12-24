@@ -196,3 +196,89 @@ export async function sendApprovalEmail({
     return { sent: false, reason: err instanceof Error ? err.message : "Email failed to send." };
   }
 }
+
+/** Text from a person (a name, a company) made safe to put in an email's HTML. */
+function esc(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const WORDMARK = `<p style="font-size: 20px; font-weight: 700; margin: 0 0 20px;">pency<span style="color: #00a884;">.ai</span></p>`;
+
+/** The "Confirm your email" link a company owner gets after signing up. */
+export async function sendVerifyEmail({
+  to,
+  name,
+  url,
+}: {
+  to: string;
+  name: string;
+  url: string;
+}) {
+  const first = name.trim().split(/\s+/)[0] || "there";
+  return getResend().emails.send({
+    from: FROM,
+    to,
+    subject: "Confirm your email for pency.ai",
+    html: `
+      <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111;">
+        ${WORDMARK}
+        <p style="font-size: 14px; color: #333;">Hi ${esc(first)},</p>
+        <p style="font-size: 14px; color: #555;">
+          Confirm this is your email address. You'll use it to sign in to pency.ai and get account updates.
+        </p>
+        <a
+          href="${esc(url)}"
+          style="display: inline-block; background: #00a884; color: #fff; font-weight: 600; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-size: 14px; margin: 16px 0;"
+        >
+          Confirm my email
+        </a>
+        <p style="font-size: 12px; color: #999;">If you didn't sign up for pency.ai, you can ignore this email.</p>
+      </div>
+    `,
+  });
+}
+
+/** Tells a company's owner that someone signing up asked to join it. */
+export async function sendJoinRequestEmail({
+  to,
+  orgName,
+  requesterName,
+  requesterPhone,
+  teamUrl,
+}: {
+  to: string;
+  orgName: string;
+  requesterName: string;
+  requesterPhone: string;
+  teamUrl: string;
+}) {
+  return getResend().emails.send({
+    from: FROM,
+    to,
+    subject: `${requesterName} asked to join ${orgName} on pency.ai`,
+    html: `
+      <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111;">
+        ${WORDMARK}
+        <p style="font-size: 14px; color: #555;">
+          <strong>${esc(requesterName)}</strong> (${esc(requesterPhone)}) tried to sign up
+          <strong>${esc(orgName)}</strong> on pency.ai and asked to join your account instead.
+        </p>
+        <p style="font-size: 14px; color: #555;">
+          If you know them, add them from your Team page and choose what they can see, draft and approve.
+          If you don't, you don't need to do anything: they can't see your books.
+        </p>
+        <a
+          href="${esc(teamUrl)}"
+          style="display: inline-block; background: #00a884; color: #fff; font-weight: 600; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-size: 14px; margin: 16px 0;"
+        >
+          Open your Team page
+        </a>
+      </div>
+    `,
+  });
+}

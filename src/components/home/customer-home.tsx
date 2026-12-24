@@ -22,7 +22,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ActivityItem, useActivity } from "@/components/portal/activity-view";
 import { AgingBars } from "@/components/portal/aging";
 import { clientHref } from "@/components/portal/clients-view";
@@ -180,6 +180,8 @@ export function CustomerHome() {
   ];
   const doneCount = steps.filter((s) => s.done).length;
   const pending = data.approvals.pending;
+  // Companies that signed themselves up see "Next steps" until they hide them.
+  const welcome = !!data.selfSignup && !data.selfSignup.nextStepsHidden;
 
   return (
     <div className="relative mx-auto max-w-7xl space-y-5 pb-12">
@@ -188,6 +190,10 @@ export function CustomerHome() {
         aria-hidden
         className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[min(900px,100%)] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(37,211,102,0.13),transparent_65%)]"
       />
+      {data.selfSignup && !data.selfSignup.emailVerified && (
+        <ConfirmEmailBanner email={data.me.email} />
+      )}
+
       {/* Welcome */}
       <header className="relative flex flex-wrap items-end justify-between gap-4 pt-2">
         <div>
@@ -195,11 +201,21 @@ export function CustomerHome() {
             {greeting()}
           </p>
           <h1 className="mt-1.5 text-[30px] font-extrabold leading-tight tracking-tight text-fg">
-            {first}
+            {welcome ? `Welcome, ${first}` : first}
           </h1>
           <p className="mt-1 text-[13.5px] text-fg-muted">
-            {data.company.name}
-            {data.company.place && ` · ${data.company.place}`}
+            {welcome ? (
+              data.zoho.connected ? (
+                "Your business, WhatsApp number and Zoho Books are set up."
+              ) : (
+                "Your business and WhatsApp number are set up. One more connection and you can invoice."
+              )
+            ) : (
+              <>
+                {data.company.name}
+                {data.company.place && ` · ${data.company.place}`}
+              </>
+            )}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
@@ -240,8 +256,10 @@ export function CustomerHome() {
 
       <BooksSummary books={books} pending={pending} reviewed={data.approvals.reviewedThisMonth} />
 
+      {welcome && <NextSteps zohoConnected={data.zoho.connected} />}
+
       {/* Setup, until it's done */}
-      {doneCount < steps.length && (
+      {!data.selfSignup && doneCount < steps.length && (
         <section className="relative rounded-2xl border border-border bg-surface p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[15px] font-semibold text-fg">Get set up</h2>
@@ -709,6 +727,103 @@ function BooksDetail({
         </div>
       )}
     </>
+  );
+}
+
+/** "Confirm your email" for owners who signed themselves up, until they click the link. */
+function ConfirmEmailBanner({ email }: { email: string }) {
+  const resend = trpc.selfSignup.resendEmailLink.useMutation();
+  return (
+    <div
+      role="status"
+      className="relative flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-5 py-3"
+    >
+      <p className="text-[13.5px] text-fg">
+        <span className="font-semibold">Confirm your email.</span> We sent a link to {email}.
+      </p>
+      {resend.isSuccess ? (
+        <span className="text-[13px] font-semibold text-brand">Sent. Check your inbox.</span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => resend.mutate()}
+          disabled={resend.isPending}
+          className="text-[13px] font-semibold text-brand hover:underline disabled:opacity-60"
+        >
+          {resend.isPending ? "Sending…" : "Resend link"}
+        </button>
+      )}
+      {resend.error && <p className="w-full text-[12.5px] text-negative">{resend.error.message}</p>}
+    </div>
+  );
+}
+
+/** The first things to do after signing up at /signup. */
+function NextSteps({ zohoConnected }: { zohoConnected: boolean }) {
+  const utils = trpc.useUtils();
+  const [hiding, setHiding] = useState(false);
+  const hide = trpc.selfSignup.hideNextSteps.useMutation({
+    onSuccess: () => utils.home.overview.invalidate(),
+  });
+  const team: Step = {
+    title: "Add team members",
+    body: "Choose what each person can see, draft and approve.",
+    done: false,
+    action: { label: "Add people", href: "/settings?tab=team" },
+  };
+  const steps: Step[] = zohoConnected
+    ? [
+        {
+          title: "Raise your first invoice on WhatsApp",
+          body: "Try “Invoice my client ₹25,000 for design work”.",
+          done: false,
+          action: WHATSAPP_NUMBER
+            ? {
+                label: "Open WhatsApp",
+                href: whatsappLink("Invoice my client ₹25,000 for design work"),
+                external: true,
+              }
+            : undefined,
+        },
+        team,
+      ]
+    : [
+        {
+          title: "Connect your accounting software",
+          body: "pency.ai needs somewhere to save your invoices before it can send one.",
+          done: false,
+          action: { label: "Connect", href: "/settings?tab=integrations" },
+        },
+        {
+          title: "Add your clients",
+          body: "Type a GSTIN or upload a list.",
+          done: false,
+          action: { label: "Add clients", href: "/clients" },
+        },
+        team,
+      ];
+  return (
+    <section className="relative rounded-2xl border border-border bg-surface p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-fg">Next steps</h2>
+        <button
+          type="button"
+          onClick={() => {
+            setHiding(true);
+            hide.mutate();
+          }}
+          disabled={hiding}
+          className="text-[12px] text-fg-muted hover:text-fg"
+        >
+          Hide
+        </button>
+      </div>
+      <ol className="mt-2 divide-y divide-border">
+        {steps.map((s, i) => (
+          <SetupStep key={s.title} step={s} n={i + 1} />
+        ))}
+      </ol>
+    </section>
   );
 }
 

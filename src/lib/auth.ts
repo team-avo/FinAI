@@ -4,6 +4,8 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { trustedOrigins } from "@/lib/auth-origins";
 import { db } from "@/lib/db/client";
 import { accounts, sessions, users, verifications } from "@/lib/db/schema";
+import { emailConfigured, sendVerifyEmail } from "@/lib/email/resend";
+import { whatsappCode } from "./auth/whatsapp-code-plugin";
 
 export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET ?? "dev-secret-change-before-production",
@@ -21,15 +23,32 @@ export const auth = betterAuth({
     requireEmailVerification: false,
   },
 
+  // Companies that sign themselves up get a "Confirm your email" link at the
+  // end of sign-up (see src/lib/signup). Signing in doesn't wait for it.
+  emailVerification: {
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      if (!emailConfigured()) {
+        console.error("[auth] RESEND_API_KEY isn't set, so the confirm-email link wasn't sent");
+        return;
+      }
+      await sendVerifyEmail({ to: user.email, name: user.name, url });
+    },
+  },
+
+  // Sign-up and sign-in with a six-digit code sent on WhatsApp.
+  plugins: [whatsappCode()],
+
   hooks: {
-    // Nobody can create an account from the browser: companies sign up on the
-    // landing page, the pency.ai team approves them, and the approval email lets
-    // the owner set a password (see src/lib/auth/create-account.ts). Calls made
-    // on the server, like the seed scripts, have no request and still work.
+    // Nobody can create an email + password account from the browser: a
+    // company signs up at /signup, which confirms the owner's WhatsApp number
+    // first (see src/lib/auth/whatsapp-code-plugin.ts), and team members join
+    // from an invite. Calls made on the server, like the seed scripts, have no
+    // request and still work.
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === "/sign-up/email" && ctx.request) {
         throw new APIError("FORBIDDEN", {
-          message: "Sign up on the pency.ai website. We'll email you once your account is approved.",
+          message: "Sign up at pency.ai/signup.",
         });
       }
     }),

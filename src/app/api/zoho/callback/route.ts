@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import { zohoConnections } from "@/lib/db/schema";
 import { exchangeAuthorizationCode } from "@/lib/zoho/auth";
@@ -18,7 +18,9 @@ function signState(payload: string) {
   return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
-function verifyAndParseState(state: string): { userId: string; orgId: string } | null {
+function verifyAndParseState(
+  state: string,
+): { userId: string; orgId: string; fromSignup: boolean } | null {
   const dot = state.lastIndexOf(".");
   if (dot < 0) return null;
   const payloadB64 = state.slice(0, dot);
@@ -39,13 +41,30 @@ function verifyAndParseState(state: string): { userId: string; orgId: string } |
     if (typeof decoded.userId !== "string" || typeof decoded.orgId !== "string") return null;
     // 10 min freshness window for the state
     if (typeof decoded.ts !== "number" || Date.now() - decoded.ts > 10 * 60 * 1000) return null;
-    return { userId: decoded.userId, orgId: decoded.orgId };
+    return { userId: decoded.userId, orgId: decoded.orgId, fromSignup: decoded.from === "signup" };
   } catch {
     return null;
   }
 }
 
+/** Zoho said no on step 3 of sign-up: back to sign-up's "didn't connect" screen. */
+function signupRedirect(req: NextRequest, result: "connected" | "failed", why?: string) {
+  const url = new URL(`${appBaseUrl(req)}/signup`);
+  url.searchParams.set("zoho", result);
+  if (why) url.searchParams.set("why", why.slice(0, 60));
+  return NextResponse.redirect(url);
+}
+
+/** Read the state without trusting it, only to know where to send an error. */
+function startedFromSignup(state: string | null): boolean {
+  if (!state) return false;
+  return verifyAndParseState(state)?.fromSignup ?? false;
+}
+
 function errorRedirect(req: NextRequest, message: string) {
+  if (startedFromSignup(new URL(req.url).searchParams.get("state"))) {
+    return signupRedirect(req, "failed", message);
+  }
   const url = new URL(`${appBaseUrl(req)}/settings`);
   url.searchParams.set("tab", "integrations");
   url.searchParams.set("zoho_error", message);
@@ -105,9 +124,7 @@ export async function GET(req: NextRequest) {
   // tokens if the user reconnects to a different Zoho org.
   await db
     .delete(zohoConnections)
-    .where(
-      and(eq(zohoConnections.userId, parsed.userId), eq(zohoConnections.orgId, parsed.orgId)),
-    );
+    .where(and(eq(zohoConnections.userId, parsed.userId), eq(zohoConnections.orgId, parsed.orgId)));
 
   await db.insert(zohoConnections).values({
     userId: parsed.userId,
@@ -120,6 +137,8 @@ export async function GET(req: NextRequest) {
     scope: tokens.scope,
     apiDomain: tokens.apiDomain,
   });
+
+  if (parsed.fromSignup) return signupRedirect(req, "connected");
 
   const successUrl = new URL(`${appBaseUrl(req)}/settings`);
   successUrl.searchParams.set("tab", "integrations");

@@ -5,12 +5,12 @@ import { aggregateRouter } from "./routers/aggregate";
 import { approvalsRouter } from "./routers/approvals";
 import { bankRouter } from "./routers/bank";
 import { billInboxRouter } from "./routers/bill-inbox";
-import { gmailRouter } from "./routers/gmail";
 import { briefingsRouter } from "./routers/briefings";
 import { contactsRouter } from "./routers/contacts";
 import { dashboardRouter } from "./routers/dashboard";
 import { dashboardsRouter } from "./routers/dashboards";
 import { expensesRouter } from "./routers/expenses";
+import { gmailRouter } from "./routers/gmail";
 import { gst2bRouter } from "./routers/gst2b";
 import { homeRouter } from "./routers/home";
 import { invoicesRouter } from "./routers/invoices";
@@ -21,6 +21,7 @@ import { moneyCheckRouter } from "./routers/money-check";
 import { notificationsRouter } from "./routers/notifications";
 import { paymentsRouter } from "./routers/payments";
 import { reportsRouter } from "./routers/reports";
+import { selfSignupRouter } from "./routers/self-signup";
 import { settingsRouter } from "./routers/settings";
 import { signupsRouter } from "./routers/signups";
 import { whatsappRouter } from "./routers/whatsapp";
@@ -51,6 +52,7 @@ export const appRouter = router({
   billInbox: billInboxRouter,
   gmail: gmailRouter,
   signups: signupsRouter,
+  selfSignup: selfSignupRouter,
   admin: adminRouter,
   home: homeRouter,
 });

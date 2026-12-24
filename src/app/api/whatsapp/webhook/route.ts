@@ -1,6 +1,7 @@
 import { after, type NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import { whatsappInboundMessages } from "@/lib/db/schema";
+import { markCodeUndelivered } from "@/lib/signup/codes";
 import { verifyWebhookSignature } from "@/lib/whatsapp/client";
 import { handleWhatsAppMessage, type WhatsAppInbound } from "@/lib/whatsapp/handle-message";
 
@@ -41,9 +42,23 @@ export async function POST(req: NextRequest) {
   } catch {
     return new Response("Bad request", { status: 400 });
   }
-  // Delivery and read receipts arrive here too; they carry no message.
-  const message = (payload as { entry?: { changes?: { value?: { messages?: unknown[] } }[] }[] })
-    ?.entry?.[0]?.changes?.[0]?.value?.messages?.[0] as WhatsAppInbound | undefined;
+  // Delivery and read receipts arrive here too; they carry no message. A
+  // failed one for a sign-up code tells the sign-up page the number has no WhatsApp.
+  const value = (
+    payload as {
+      entry?: { changes?: { value?: { messages?: unknown[]; statuses?: unknown[] } }[] }[];
+    }
+  )?.entry?.[0]?.changes?.[0]?.value;
+  for (const s of (value?.statuses ?? []) as {
+    id?: string;
+    status?: string;
+    errors?: { code?: number }[];
+  }[]) {
+    if (s.status === "failed" && s.id) {
+      await markCodeUndelivered(s.id, s.errors?.[0]?.code ?? null).catch(() => {});
+    }
+  }
+  const message = value?.messages?.[0] as WhatsAppInbound | undefined;
   if (!message?.id || !message.from) return ok();
 
   // Meta sends a message again if it doesn't get a quick answer, and now and

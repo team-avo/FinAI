@@ -23,8 +23,11 @@ function signState(payload: string) {
  * verify the redirect came from us and trust the embedded userId/orgId.
  */
 export async function GET(req: NextRequest) {
+  // ?from=signup: started from step 3 of sign-up, so Zoho sends the person back there.
+  const fromSignup = req.nextUrl.searchParams.get("from") === "signup";
   const sess = await getSessionOrg(req);
   if (!sess) {
+    if (fromSignup) return NextResponse.redirect(`${appBaseUrl(req)}/signup`);
     const loginUrl = `${appBaseUrl(req)}/login?redirect=/settings?tab=integrations`;
     return NextResponse.redirect(loginUrl);
   }
@@ -33,6 +36,9 @@ export async function GET(req: NextRequest) {
     // Send the person back to Settings with a message they can act on, not a
     // raw JSON error. The missing key names go to the server log for us.
     console.error("[zoho/connect] ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET not set on server");
+    if (fromSignup) {
+      return NextResponse.redirect(`${appBaseUrl(req)}/signup?zoho=failed&why=not_set_up`);
+    }
     const url = new URL(`${appBaseUrl(req)}/settings`);
     url.searchParams.set("tab", "integrations");
     url.searchParams.set(
@@ -43,7 +49,13 @@ export async function GET(req: NextRequest) {
   }
 
   const nonce = randomBytes(16).toString("hex");
-  const payload = JSON.stringify({ userId: sess.userId, orgId: sess.orgId, nonce, ts: Date.now() });
+  const payload = JSON.stringify({
+    userId: sess.userId,
+    orgId: sess.orgId,
+    nonce,
+    ts: Date.now(),
+    ...(fromSignup ? { from: "signup" } : {}),
+  });
   const payloadB64 = Buffer.from(payload).toString("base64url");
   const sig = signState(payloadB64);
   const state = `${payloadB64}.${sig}`;
