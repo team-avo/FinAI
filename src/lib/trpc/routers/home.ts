@@ -1,17 +1,18 @@
 import { and, asc, count, eq, gte, inArray, sql } from "drizzle-orm";
 import { APPROVALS_PAGE_TYPES } from "@/lib/approvals/page-types";
+import { zohoBooks } from "@/lib/books";
 import { db } from "@/lib/db/client";
 import {
   aiConversations,
   approvalQueue,
   contacts,
   organizations,
+  orgSignups,
   signupRequests,
   users,
   zohoConnections,
 } from "@/lib/db/schema";
 import type { ClientInfo } from "@/lib/portal/statements";
-import { zohoBooks } from "@/lib/books";
 import { GST_STATES } from "@/lib/zoho/client-details";
 import { listZohoCustomers } from "@/lib/zoho/invoices";
 import { protectedProcedure, router } from "../init";
@@ -30,7 +31,7 @@ function stateFromCode(code?: string): string | null {
 export const homeRouter = router({
   overview: protectedProcedure.query(async ({ ctx }) => {
     const monthStart = sql`date_trunc('month', now())`;
-    const [[org], [me], [signup], [zoho], [whatsapp], [pending], [reviewed], [ever]] =
+    const [[org], [me], [signup], [zoho], [whatsapp], [pending], [reviewed], [ever], [self]] =
       await Promise.all([
         db
           .select({
@@ -38,12 +39,13 @@ export const homeRouter = router({
             gstin: organizations.gstin,
             city: organizations.city,
             state: organizations.state,
+            plan: organizations.plan,
           })
           .from(organizations)
           .where(eq(organizations.id, ctx.orgId))
           .limit(1),
         db
-          .select({ name: users.name, email: users.email })
+          .select({ name: users.name, email: users.email, emailVerified: users.emailVerified })
           .from(users)
           .where(eq(users.id, ctx.userId))
           .limit(1),
@@ -85,6 +87,16 @@ export const homeRouter = router({
             ),
           ),
         db.select({ n: count() }).from(approvalQueue).where(eq(approvalQueue.orgId, ctx.orgId)),
+        // Set for companies that signed themselves up at /signup.
+        db
+          .select({
+            createdAt: orgSignups.createdAt,
+            softwareSkipped: orgSignups.softwareSkipped,
+            nextStepsHiddenAt: orgSignups.nextStepsHiddenAt,
+          })
+          .from(orgSignups)
+          .where(eq(orgSignups.orgId, ctx.orgId))
+          .limit(1),
       ]);
 
     return {
@@ -94,8 +106,15 @@ export const homeRouter = router({
         place: [org?.city, org?.state].filter(Boolean).join(", ") || null,
       },
       me: { name: me?.name ?? "", email: me?.email ?? "", role: ctx.role },
-      plan: signup?.plan ?? null,
-      approvedAt: signup?.approvedAt ?? null,
+      plan: org?.plan ?? signup?.plan ?? null,
+      approvedAt: signup?.approvedAt ?? self?.createdAt ?? null,
+      // Companies that signed themselves up get "Next steps" and the confirm-email banner.
+      selfSignup: self
+        ? {
+            emailVerified: !!me?.emailVerified,
+            nextStepsHidden: !!self.nextStepsHiddenAt,
+          }
+        : null,
       zoho: { connected: !!zoho, orgName: zoho?.zohoOrgName ?? null },
       whatsappUsed: whatsapp.n > 0,
       approvals: { pending: pending.n, reviewedThisMonth: reviewed.n, total: ever.n },

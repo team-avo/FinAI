@@ -3,6 +3,8 @@ import { type NextRequest, NextResponse } from "next/server";
 // Paths that never require auth
 const PUBLIC_PATHS = [
   "/login",
+  // Self sign-up; the page signs people in partway through and checks that itself.
+  "/signup",
   "/explainer",
   "/privacy",
   "/invite",

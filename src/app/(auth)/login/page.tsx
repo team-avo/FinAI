@@ -55,8 +55,8 @@ export default function LoginPage() {
               Bookkeeping as easy as <span className={s.glow}>sending a text.</span>
             </h1>
             <p className="mt-5 text-[15px] leading-relaxed text-fg-muted sm:text-base lg:mt-6 lg:text-lg">
-              pency.ai is an AI accountant that lives in your WhatsApp. It keeps your books up to date
-              and shows you where your money went.
+              pency.ai is an AI accountant that lives in your WhatsApp. It keeps your books up to
+              date and shows you where your money went.
             </p>
             <ul className="mt-8 hidden space-y-3 lg:block">
               {FACTS.map((fact) => (
@@ -96,9 +96,15 @@ export default function LoginPage() {
               </div>
             </GlowBorder>
 
+            <p className="mt-5 text-center text-[14px]">
+              <Link href="/signup?mode=signin" className="font-semibold text-brand hover:underline">
+                Get a sign-in code on WhatsApp
+              </Link>
+            </p>
+
             <p className="mt-6 text-center text-[15px] text-fg-muted">
               New to pency.ai?{" "}
-              <Link href="/?signup=1" className="font-semibold text-brand hover:underline">
+              <Link href="/signup" className="font-semibold text-brand hover:underline">
                 Sign up your company
               </Link>
             </p>
