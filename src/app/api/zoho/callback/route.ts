@@ -47,8 +47,15 @@ function verifyAndParseState(
   }
 }
 
-/** Zoho said no on step 3 of sign-up: back to sign-up's "didn't connect" screen. */
-function signupRedirect(req: NextRequest, result: "connected" | "failed", why?: string) {
+/**
+ * Back to step 3 of sign-up: "connected", "didn't connect", or "no_books" when
+ * the Zoho account has no Zoho Books organisation yet.
+ */
+function signupRedirect(
+  req: NextRequest,
+  result: "connected" | "failed" | "no_books",
+  why?: string,
+) {
   const url = new URL(`${appBaseUrl(req)}/signup`);
   url.searchParams.set("zoho", result);
   if (why) url.searchParams.set("why", why.slice(0, 60));
@@ -113,7 +120,12 @@ export async function GET(req: NextRequest) {
     return errorRedirect(req, err instanceof Error ? err.message : "org_lookup_failed");
   }
 
-  if (orgs.length === 0) return errorRedirect(req, "no_zoho_organizations");
+  // A new Zoho account has no Zoho Books organisation until its details are
+  // filled in on Zoho Books. Sign-up shows how to do that, then connects again.
+  if (orgs.length === 0) {
+    if (parsed.fromSignup) return signupRedirect(req, "no_books");
+    return errorRedirect(req, "no_zoho_organizations");
+  }
 
   const chosen = orgs.find((o) => o.is_default_org) ?? orgs[0];
 
