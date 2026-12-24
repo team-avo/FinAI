@@ -4,10 +4,10 @@ import { organizations, type ZohoConnection } from "@/lib/db/schema";
 import { findConnectionForUserOrg } from "@/lib/zoho/auth";
 
 /**
- * Where a company keeps its books, and the one place Pency decides whether
+ * Where a company keeps its books, and the one place pency.ai decides whether
  * Zoho Books is used for it. Everything that reads or writes a company's books
  * in Zoho goes through `zohoBooks`, so a company that keeps its books in
- * TallyPrime or in Pency never has anything added to Zoho, even if someone
+ * TallyPrime or in pency.ai never has anything added to Zoho, even if someone
  * connected Zoho at some point.
  */
 
@@ -17,7 +17,7 @@ export type BooksSystem = (typeof BOOKS_SYSTEMS)[number];
 export const BOOKS_LABEL: Record<BooksSystem, string> = {
   zoho: "Zoho Books",
   tally: "TallyPrime",
-  finai: "Pency",
+  finai: "pency.ai",
 };
 
 export function isBooksSystem(v: unknown): v is BooksSystem {
@@ -34,14 +34,14 @@ export async function getBooksSystem(orgId: string): Promise<BooksSystem | null>
   return isBooksSystem(org?.booksSystem) ? org.booksSystem : null;
 }
 
-/** The demo company always shows its seeded Pency books, whatever is connected. */
+/** The demo company always shows its seeded pency.ai books, whatever is connected. */
 function isDemoOrg(orgId: string): boolean {
   return orgId === "advertout" && process.env.SEED_DEMO_DATA === "1";
 }
 
 /**
  * The Zoho Books connection to read and write this company's books through,
- * or null when its books aren't in Zoho: it keeps them in TallyPrime or Pency,
+ * or null when its books aren't in Zoho: it keeps them in TallyPrime or pency.ai,
  * nobody has connected Zoho, or it's the demo company. `userId` prefers that
  * member's own connection.
  */
@@ -72,10 +72,10 @@ export async function effectiveBooks(
 /** What to tell someone asking for something only Zoho Books can do, when Zoho isn't in use. */
 export function notInZohoMessage(system: BooksSystem | null): string {
   if (system === "tally") {
-    return "This company keeps its books in TallyPrime, not Zoho Books, so Pency can't do this for it. An owner can change where the books are kept in Settings → Integrations.";
+    return "This company keeps its books in TallyPrime, not Zoho Books, so pency.ai can't do this for it. An owner can change where the books are kept in Settings → Integrations.";
   }
   if (system === "finai") {
-    return "This company keeps its books in Pency, not Zoho Books, so Pency can't do this for it. An owner can change where the books are kept in Settings → Integrations.";
+    return "This company keeps its books in pency.ai, not Zoho Books, so pency.ai can't do this for it. An owner can change where the books are kept in Settings → Integrations.";
   }
   return "No Zoho Books connection for this business yet. Connect Zoho in Settings → Integrations first, then try again.";
 }

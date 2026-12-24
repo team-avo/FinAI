@@ -112,7 +112,7 @@ export function InvoiceView({ id }: { id: string }) {
 
       {draft && (
         <div className="rounded-2xl border border-border bg-bg-subtle px-5 py-3 text-[13px] text-fg-muted">
-          This is a draft Pency prepared. It isn’t sent to {r.customerName} until someone approves
+          This is a draft pency.ai prepared. It isn’t sent to {r.customerName} until someone approves
           it. <TextLink href="/approvals">Review it in Approvals →</TextLink>
         </div>
       )}
@@ -255,7 +255,7 @@ export function InvoiceView({ id }: { id: string }) {
       </div>
 
       <p className="text-[12px] text-fg-subtle">
-        {inv.source === "zoho" ? "From Zoho Books" : "From what Pency has recorded"}
+        {inv.source === "zoho" ? "From Zoho Books" : "From what pency.ai has recorded"}
       </p>
     </Page>
   );

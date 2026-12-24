@@ -29,7 +29,7 @@ const when = (d: Date | string | null) =>
     : "not yet";
 
 /**
- * Settings → Integrations: connect your own Gmail so Pency finds vendor
+ * Settings → Integrations: connect your own Gmail so pency.ai finds vendor
  * invoices as they arrive, without forwarding (src/lib/gmail/).
  */
 export function GmailConnectCard() {
@@ -83,9 +83,9 @@ export function GmailConnectCard() {
           {mine?.status === "reconnect" && <Badge variant="warning">Connect again</Badge>}
         </CardTitle>
         <CardDescription>
-          Connect your Gmail and Pency finds vendor invoices as they arrive, with no forwarding. It
+          Connect your Gmail and pency.ai finds vendor invoices as they arrive, with no forwarding. It
           opens only emails that look like bills (an invoice PDF or photo, or invoice, receipt or
-          bill in the subject), and asks on WhatsApp before adding anything to Zoho Books. Pency
+          bill in the subject), and asks on WhatsApp before adding anything to Zoho Books. pency.ai
           can't send, change or delete your email.
         </CardDescription>
       </CardHeader>
@@ -104,7 +104,7 @@ export function GmailConnectCard() {
           <div className="space-y-3">
             {mine?.status === "reconnect" && (
               <p className="text-[13px] text-warning">
-                Google stopped Pency's access to {mine.email}, so bills there aren't being found.
+                Google stopped pency.ai's access to {mine.email}, so bills there aren't being found.
                 Connect it again.
               </p>
             )}
@@ -116,7 +116,7 @@ export function GmailConnectCard() {
             </Button>
             <p className="text-[12px] text-fg-muted">
               During the pilot, Google shows a "Google hasn't verified this app" screen. To
-              continue, click Advanced, then Go to Pency. Only email that arrives after you connect
+              continue, click Advanced, then Go to pency.ai. Only email that arrives after you connect
               is looked at.
             </p>
           </div>

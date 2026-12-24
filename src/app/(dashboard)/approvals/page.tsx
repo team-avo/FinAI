@@ -99,7 +99,7 @@ function PayloadSummary({
           <p className="text-fg-subtle">
             {paidFrom
               ? "Approving adds it to Zoho Books as an expense."
-              : "Sent before Pency asked which account paid. If your books are in Zoho, reject it and send it again on WhatsApp, saying which account paid."}
+              : "Sent before pency.ai asked which account paid. If your books are in Zoho, reject it and send it again on WhatsApp, saying which account paid."}
           </p>
         )}
       </div>
@@ -167,14 +167,14 @@ function PayloadSummary({
   );
 }
 
-/** A journal entry Pency drafted on WhatsApp, waiting for a YES there or an approval here. */
+/** A journal entry pency.ai drafted on WhatsApp, waiting for a YES there or an approval here. */
 function JournalEntrySummary({ payload }: { payload: Record<string, unknown> }) {
   const lines =
     (payload.lines as
       | { accountName?: string; accountId?: string | null; debit?: number; credit?: number }[]
       | undefined) ?? [];
   const posted = payload.posted as { number?: string } | undefined;
-  const postsTo = payload.ledger === "finai" ? "Pency's books" : "Zoho Books";
+  const postsTo = payload.ledger === "finai" ? "pency.ai's books" : "Zoho Books";
   return (
     <div className="text-[12px] text-fg-muted mt-1 space-y-0.5">
       {typeof payload.narration === "string" && (

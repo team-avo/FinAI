@@ -7,12 +7,12 @@ import { cn } from "@/lib/utils";
 
 const FAQS = [
   {
-    q: "Does Pency replace Zoho Books?",
-    a: "No — Pency works on top of Zoho. Zoho stays as your books of record (so your CA, audit trail, and GST filing flows are unchanged). Pency is the AI layer that drives Zoho on your behalf via WhatsApp and a custom dashboard.",
+    q: "Does pency.ai replace Zoho Books?",
+    a: "No — pency.ai works on top of Zoho. Zoho stays as your books of record (so your CA, audit trail, and GST filing flows are unchanged). pency.ai is the AI layer that drives Zoho on your behalf via WhatsApp and a custom dashboard.",
   },
   {
     q: "How does the WhatsApp integration work?",
-    a: "Connect your Zoho Books account in the dashboard, then add the Pency number to WhatsApp. From there, you can text invoices, send bill photos, ask P&L questions, and receive proactive notifications — all on the WhatsApp number your team already uses.",
+    a: "Connect your Zoho Books account in the dashboard, then add the pency.ai number to WhatsApp. From there, you can text invoices, send bill photos, ask P&L questions, and receive proactive notifications — all on the WhatsApp number your team already uses.",
   },
   {
     q: "Is my data secure?",
@@ -20,7 +20,7 @@ const FAQS = [
   },
   {
     q: "What about GST filing?",
-    a: "Zoho already files GSTR-1 and GSTR-3B directly to GSTN — that flow continues to work. Pency ensures every invoice and expense pushed into Zoho has correct CGST/SGST/IGST split, place of supply, and (if applicable) e-IRN.",
+    a: "Zoho already files GSTR-1 and GSTR-3B directly to GSTN — that flow continues to work. pency.ai ensures every invoice and expense pushed into Zoho has correct CGST/SGST/IGST split, place of supply, and (if applicable) e-IRN.",
   },
   {
     q: "Can I customize my dashboard?",

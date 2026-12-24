@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Settings → Integrations → Connect Gmail: send the person to Google to let
- * Pency read their Gmail for bills. The callback is /api/gmail/callback.
+ * pency.ai read their Gmail for bills. The callback is /api/gmail/callback.
  */
 export async function GET(req: NextRequest) {
   const sess = await getSessionOrg(req);
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     console.error("[gmail/connect] GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET not set on server");
     return NextResponse.redirect(
       settingsUrl(req, {
-        error: "Gmail isn't set up on this server yet. Please contact Pency support.",
+        error: "Gmail isn't set up on this server yet. Please contact pency.ai support.",
       }),
     );
   }

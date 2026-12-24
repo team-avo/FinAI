@@ -31,7 +31,7 @@ function pdfResponse(bytes: Buffer | Uint8Array, name: string, download: boolean
 
 /**
  * The invoice as a PDF, from the same books as the portal's Invoices page:
- * Zoho Books' own PDF when the business has connected it, else one Pency draws
+ * Zoho Books' own PDF when the business has connected it, else one pency.ai draws
  * from its records. `?download=1` saves it instead of opening it.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

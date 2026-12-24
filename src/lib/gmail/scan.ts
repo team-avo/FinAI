@@ -31,7 +31,7 @@ import { gmailBillQuery, gmailInboundId, parseGmailMessage } from "./message";
  * it, and a real invoice gets a WhatsApp YES / NO. Emails that turn out not to
  * be invoices are dropped without a message, and their subject isn't kept.
  *
- * Scans run when Gmail notifies Pency of new email (/api/gmail/push), once a
+ * Scans run when Gmail notifies pency.ai of new email (/api/gmail/push), once a
  * day (/api/cron/gmail), and from Settings → Integrations → Scan now.
  */
 
@@ -62,7 +62,7 @@ async function markReconnect(conn: GmailConnection, why: string) {
   for (const { phone } of links) {
     await sendBillNote(
       phone,
-      `Pency can no longer read ${conn.email} for bills: Google stopped the connection. Connect Gmail again in Pency under Settings → Integrations.`,
+      `pency.ai can no longer read ${conn.email} for bills: Google stopped the connection. Connect Gmail again in pency.ai under Settings → Integrations.`,
     ).catch(() => {});
   }
 }
@@ -77,7 +77,7 @@ export async function gmailAccessToken(conn: GmailConnection): Promise<string> {
   }
 }
 
-/** Stop Gmail's notices and withdraw Pency's access at Google. Best effort. */
+/** Stop Gmail's notices and withdraw pency.ai's access at Google. Best effort. */
 export async function revokeGmailConnection(conn: GmailConnection): Promise<void> {
   const refreshToken = openSecret(conn.refreshTokenSealed, SEAL_PURPOSE);
   try {
@@ -86,7 +86,7 @@ export async function revokeGmailConnection(conn: GmailConnection): Promise<void
   await revokeGoogleToken(refreshToken);
 }
 
-/** Ask Gmail to notify Pency of new email, when push is set up. Returns when it lapses. */
+/** Ask Gmail to notify pency.ai of new email, when push is set up. Returns when it lapses. */
 export async function startGmailWatch(
   conn: GmailConnection,
   accessToken?: string,

@@ -31,7 +31,7 @@ const same = (a: readonly number[], b: readonly number[]) =>
 
 /**
  * Settings → Tax Rates: asks which GST rates the company charges on its sales.
- * Pency drafts invoices at the usual rate and asks before using any other.
+ * pency.ai drafts invoices at the usual rate and asks before using any other.
  */
 export function GstRatesCard() {
   const query = trpc.settings.gstRates.useQuery();
@@ -63,7 +63,7 @@ export function GstRatesCard() {
           {!query.isLoading && saved === null && <Badge variant="warning">Not answered</Badge>}
         </CardTitle>
         <CardDescription>
-          Tick every rate that appears on your sales invoices. Pency drafts invoices at your usual
+          Tick every rate that appears on your sales invoices. pency.ai drafts invoices at your usual
           rate and asks before using any other. It picks CGST + SGST or IGST from the client's
           state.
         </CardDescription>
@@ -120,9 +120,9 @@ export function GstRatesCard() {
               )}
               <p className="text-[12px] text-fg-muted">
                 {picked.length === 0
-                  ? "Until you answer, Pency drafts invoices at 18%."
+                  ? "Until you answer, pency.ai drafts invoices at 18%."
                   : usual === null
-                    ? "Pency will ask which rate applies to each new invoice."
+                    ? "pency.ai will ask which rate applies to each new invoice."
                     : `New invoices use ${usual}% unless you name another rate.`}
               </p>
             </div>

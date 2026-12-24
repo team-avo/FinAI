@@ -13,7 +13,7 @@ function getResend(): Resend {
   return _resend;
 }
 
-const FROM = process.env.EMAIL_FROM ?? "Pency <noreply@finai.advertout.in>";
+const FROM = process.env.EMAIL_FROM ?? "pency.ai <noreply@finai.advertout.in>";
 
 export async function sendInvoiceEmail({
   to,
@@ -55,7 +55,7 @@ export async function sendInvoiceEmail({
           For any queries, please reply to this email.
         </p>
         <p style="font-size: 12px; color: #999; margin-top: 32px;">
-          Powered by Pency — AdvertOut
+          Powered by pency.ai — AdvertOut
         </p>
       </div>
     `,
@@ -67,16 +67,16 @@ export async function sendMagicLinkEmail({ to, url }: { to: string; url: string 
   return getResend().emails.send({
     from: FROM,
     to,
-    subject: "Sign in to Pency",
+    subject: "Sign in to pency.ai",
     html: `
       <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111;">
-        <h2 style="font-size: 18px; font-weight: 600; margin: 0 0 16px;">Sign in to Pency</h2>
+        <h2 style="font-size: 18px; font-weight: 600; margin: 0 0 16px;">Sign in to pency.ai</h2>
         <p style="font-size: 14px; color: #555;">Click the link below to sign in:</p>
         <a
           href="${url}"
           style="display: inline-block; background: #00a884; color: #fff; font-weight: 600; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-size: 14px; margin: 16px 0;"
         >
-          Sign in to Pency
+          Sign in to pency.ai
         </a>
         <p style="font-size: 12px; color: #999;">
           This link expires in 15 minutes. If you didn't request this, you can ignore this email.
@@ -106,12 +106,12 @@ export async function sendInviteEmail({
   return getResend().emails.send({
     from: FROM,
     to,
-    subject: `You're invited to ${orgName} on Pency`,
+    subject: `You're invited to ${orgName} on pency.ai`,
     html: `
       <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111;">
-        <h2 style="font-size: 18px; font-weight: 600; margin: 0 0 16px;">Join ${orgName} on Pency</h2>
+        <h2 style="font-size: 18px; font-weight: 600; margin: 0 0 16px;">Join ${orgName} on pency.ai</h2>
         <p style="font-size: 14px; color: #555;">
-          ${inviterName ? `${inviterName} has invited you` : "You've been invited"} to join <strong>${orgName}</strong>'s books on Pency as a <strong>${role}</strong>. ${roleLine}
+          ${inviterName ? `${inviterName} has invited you` : "You've been invited"} to join <strong>${orgName}</strong>'s books on pency.ai as a <strong>${role}</strong>. ${roleLine}
         </p>
         <a
           href="${url}"
@@ -141,7 +141,7 @@ function escapeHtml(s: string): string {
 }
 
 /**
- * Tell a company its Pency sign-up was approved, with the link to set the
+ * Tell a company its pency.ai sign-up was approved, with the link to set the
  * owner's password. Never throws: reports whether it went out, so the admin
  * portal can offer the link to copy when email isn't set up or fails.
  */
@@ -170,13 +170,13 @@ export async function sendApprovalEmail({
     const { error } = await getResend().emails.send({
       from: FROM,
       to,
-      subject: `You're approved: welcome to Pency, ${companyName}`,
+      subject: `You're approved: welcome to pency.ai, ${companyName}`,
       html: `
       <div style="font-family: -apple-system, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 28px 24px; color: #111b21;">
-        <p style="font-size: 20px; font-weight: 700; margin: 0 0 20px;">Pency</p>
+        <p style="font-size: 20px; font-weight: 700; margin: 0 0 20px;">pency<span style="color: #00a884;">.ai</span></p>
         <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 12px;">You're in, ${first}!</h2>
         <p style="font-size: 15px; line-height: 1.55; color: #3b4a54; margin: 0 0 8px;">
-          We've reviewed and approved <strong>${company}</strong>'s Pency account.
+          We've reviewed and approved <strong>${company}</strong>'s pency.ai account.
         </p>
         <p style="font-size: 15px; line-height: 1.55; color: #3b4a54; margin: 0;">
           Set your password to sign in. Your dashboard will walk you through connecting Zoho Books and WhatsApp.
@@ -185,7 +185,7 @@ export async function sendApprovalEmail({
           Set your password
         </a>
         <p style="font-size: 12.5px; line-height: 1.5; color: #667781; margin: 0;">
-          This link is for ${escapeHtml(to)} and works until ${until}. If you didn't sign up for Pency, you can ignore this email.
+          This link is for ${escapeHtml(to)} and works until ${until}. If you didn't sign up for pency.ai, you can ignore this email.
         </p>
       </div>
     `,

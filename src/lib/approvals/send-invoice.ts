@@ -124,7 +124,7 @@ export async function sendApprovedInvoice(
     throw new InvoiceSendError(
       after
         ? `${invoiceNumber} wasn't sent.${reason} It's still a draft, so you can approve it again.`
-        : `Zoho didn't confirm whether ${invoiceNumber} was sent.${reason} Approve again in a moment. Pency checks with Zoho first, so it won't be emailed twice.`,
+        : `Zoho didn't confirm whether ${invoiceNumber} was sent.${reason} Approve again in a moment. pency.ai checks with Zoho first, so it won't be emailed twice.`,
       { cause: err },
     );
   }

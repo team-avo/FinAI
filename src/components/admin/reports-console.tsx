@@ -295,7 +295,7 @@ export function ReportsConsole() {
       value: data ? rows.length : "–",
       foot:
         kind === "all"
-          ? "Every company on Pency"
+          ? "Every company on pency.ai"
           : `${totals.fresh} joined in ${period?.label ?? "this period"}`,
     },
     {
@@ -316,7 +316,7 @@ export function ReportsConsole() {
           <p className={a.crumb}>Reports</p>
           <h1 className={a.h1}>Customers and revenue</h1>
           <p className={a.sub}>
-            Every company on Pency, its plan, how long it has been with us and what it has paid.
+            Every company on pency.ai, its plan, how long it has been with us and what it has paid.
           </p>
         </div>
         <div className={`${r.tools} ${r.headTools}`}>
@@ -893,8 +893,8 @@ function PlanBlock({
       <p className={r.hint}>
         {ownPlan
           ? signupPlan && signupPlan !== ownPlan
-            ? `Set by the Pency team. They chose ${PLAN[signupPlan].label} when signing up.`
-            : "Set by the Pency team."
+            ? `Set by the pency.ai team. They chose ${PLAN[signupPlan].label} when signing up.`
+            : "Set by the pency.ai team."
           : signupPlan
             ? "From their sign-up. Change it here when they move plans."
             : "No plan yet. Pick one so it shows in reports and on WhatsApp."}

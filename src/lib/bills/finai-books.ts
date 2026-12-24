@@ -6,9 +6,9 @@ import { validGstin } from "./invoice";
 import type { BillPayload } from "./payload";
 
 /**
- * A forwarded vendor bill, approved, booked in Pency's own books: for a
+ * A forwarded vendor bill, approved, booked in pency.ai's own books: for a
  * company that keeps its books in TallyPrime (it goes into the next Tally
- * import file) or in Pency. Dr the expense and the GST input credit, Cr
+ * import file) or in pency.ai. Dr the expense and the GST input credit, Cr
  * Accounts Payable. GST from a vendor without a valid GSTIN can't be claimed,
  * so it's part of the cost, as it is when the bill goes to Zoho.
  */
@@ -71,8 +71,8 @@ export async function recordBillInFinAiBooks(args: {
     getAccountByCode(args.orgId, "1520"),
     getAccountByCode(args.orgId, "1530"),
   ]);
-  if (!account) throw new Error("Pency's books have no expense account to put this bill in.");
-  if (!apId) throw new Error("Pency's books have no Accounts Payable account (2100).");
+  if (!account) throw new Error("pency.ai's books have no expense account to put this bill in.");
+  if (!apId) throw new Error("pency.ai's books have no Accounts Payable account (2100).");
 
   const claimable = Boolean(inv.vendorGstin && validGstin(inv.vendorGstin) && cgstId && sgstId && igstId);
   const gst = round2(inv.cgst + inv.sgst + inv.igst);
@@ -82,7 +82,7 @@ export async function recordBillInFinAiBooks(args: {
     (inv.lines.length
       ? round2(inv.lines.reduce((s, l) => s + l.taxableAmount, 0))
       : round2((inv.total ?? 0) - gst - inv.cess - inv.roundOff));
-  if (!(taxable > 0)) throw new Error("This bill has no amount Pency could book.");
+  if (!(taxable > 0)) throw new Error("This bill has no amount pency.ai could book.");
   const cost = round2(taxable + inv.cess + inv.roundOff + (claimable ? 0 : gst));
   const vendor = inv.vendorName?.trim() || "Vendor";
 

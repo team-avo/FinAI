@@ -40,7 +40,7 @@ export async function adminMetadata(title?: string): Promise<Metadata> {
   const robots = { index: false, follow: false };
   if (typeof (await currentAdmin()) === "string") return { robots };
   return {
-    title: title ?? { default: "Super admin", template: "%s · Pency super admin" },
+    title: title ?? { default: "Super admin", template: "%s · pency.ai super admin" },
     robots,
   };
 }

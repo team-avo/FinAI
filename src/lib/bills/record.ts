@@ -144,7 +144,7 @@ export async function recordApprovedBill(row: ApprovalRow): Promise<BillRecordRe
         payload: p,
         billNumber,
       });
-      await closeInboundEmail(p.inboundEmailId, "recorded", "Booked in Pency's books");
+      await closeInboundEmail(p.inboundEmailId, "recorded", "Booked in pency.ai's books");
       return {
         billId: booked.entryId,
         billNumber,

@@ -121,8 +121,8 @@ export function ActivityView() {
     <Page>
       <PageHeader
         eyebrow="Overview"
-        title="Pency activity"
-        description="Everything Pency did for your company, on WhatsApp, on the web and on its own."
+        title="pency.ai activity"
+        description="Everything pency.ai did for your company, on WhatsApp, on the web and on its own."
       />
 
       <section
@@ -160,7 +160,7 @@ export function ActivityView() {
           <EmptyState
             icon={Sparkles}
             title="Nothing yet"
-            body="When Pency drafts an invoice, records a bill or sends you a briefing, it shows up here."
+            body="When pency.ai drafts an invoice, records a bill or sends you a briefing, it shows up here."
           />
         ) : shown.length === 0 ? (
           <p className="py-10 text-center text-[13px] text-fg-muted">Nothing of this kind yet.</p>

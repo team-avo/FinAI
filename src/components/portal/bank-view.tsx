@@ -56,8 +56,8 @@ const LINE_STATUS: Record<string, { label: string; cls: string }> = {
 
 const SOURCE: Record<string, string> = {
   rule: "Your rule",
-  ai: "Pency",
-  guess: "Pency’s guess",
+  ai: "pency.ai",
+  guess: "pency.ai’s guess",
   user: "You",
 };
 
@@ -123,7 +123,7 @@ export function BankView() {
       <PageHeader
         eyebrow="Books"
         title="Bank"
-        description="Your bank and card accounts from Zoho Books, the profit and loss from what went through them, and the statements Pency sorted for you on WhatsApp."
+        description="Your bank and card accounts from Zoho Books, the profit and loss from what went through them, and the statements pency.ai sorted for you on WhatsApp."
         actions={
           <>
             <SyncNote
@@ -144,8 +144,8 @@ export function BankView() {
             title={sync.isPending ? "Reading your bank accounts from Zoho…" : "No bank data yet"}
             body={
               d.connected
-                ? "Send Pency a bank or card statement on WhatsApp (PDF or Excel). It reads every line, suggests where each one goes, and records them in Zoho Books when you say OK. Accounts with a bank feed in Zoho show here too."
-                : "Connect Zoho Books to see your bank accounts, then send Pency a statement on WhatsApp to sort its lines."
+                ? "Send pency.ai a bank or card statement on WhatsApp (PDF or Excel). It reads every line, suggests where each one goes, and records them in Zoho Books when you say OK. Accounts with a bank feed in Zoho show here too."
+                : "Connect Zoho Books to see your bank accounts, then send pency.ai a statement on WhatsApp to sort its lines."
             }
             action={
               !d.connected && (
@@ -295,13 +295,13 @@ export function BankView() {
           )}
 
           <Card
-            title="Statement lines Pency sorted"
+            title="Statement lines pency.ai sorted"
             icon={ListChecks}
             action={<LineCounts counts={d.lineCounts} />}
           >
             {d.lines.length === 0 ? (
               <p className="text-[13px] text-fg-muted">
-                Send Pency a bank statement on WhatsApp and it suggests where each line goes. Its
+                Send pency.ai a bank statement on WhatsApp and it suggests where each line goes. Its
                 suggestions, and what it recorded in Zoho, show here.
               </p>
             ) : (
@@ -317,7 +317,7 @@ export function BankView() {
             >
               {d.statements.length === 0 ? (
                 <p className="text-[13px] text-fg-muted">
-                  No statements yet. Send a PDF or Excel statement to Pency on WhatsApp.
+                  No statements yet. Send a PDF or Excel statement to pency.ai on WhatsApp.
                 </p>
               ) : (
                 <DataTable label="Statements">
@@ -371,10 +371,10 @@ export function BankView() {
               )}
             </Card>
 
-            <Card title="What Pency has learned" icon={Sparkles}>
+            <Card title="What pency.ai has learned" icon={Sparkles}>
               {d.rules.length === 0 ? (
                 <p className="text-[13px] leading-relaxed text-fg-muted">
-                  When you tell Pency where a payment goes (“Swiggy is meals”), it remembers, and
+                  When you tell pency.ai where a payment goes (“Swiggy is meals”), it remembers, and
                   sorts the next statement the same way.
                 </p>
               ) : (
@@ -401,7 +401,7 @@ export function BankView() {
       )}
 
       <p className="text-[12px] text-fg-subtle">
-        From Zoho Books’ bank transactions, copied by Pency
+        From Zoho Books’ bank transactions, copied by pency.ai
         {d.lastSyncedAt ? ` ${timeAgo(d.lastSyncedAt)}` : ""}.
       </p>
     </Page>

@@ -1,8 +1,8 @@
 /**
  * Manual journal entries for the portal's Journals page: the ones in the
- * business's books (Zoho Books when connected, else Pency's own ledger), which
- * of them Pency posted, the ones still waiting for a YES, and the balances of
- * the accounts Pency's journals move (an Uber wallet, a loan from a director).
+ * business's books (Zoho Books when connected, else pency.ai's own ledger), which
+ * of them pency.ai posted, the ones still waiting for a YES, and the balances of
+ * the accounts pency.ai's journals move (an Uber wallet, a loan from a director).
  */
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { zohoBooks } from "@/lib/books";
@@ -28,9 +28,9 @@ export interface JournalRow {
   reference: string | null;
   narration: string;
   total: number;
-  /** Zoho's status (published, draft); null for Pency's own ledger. */
+  /** Zoho's status (published, draft); null for pency.ai's own ledger. */
   status: string | null;
-  /** Posted by Pency after someone said yes. */
+  /** Posted by pency.ai after someone said yes. */
   byFinai: boolean;
 }
 
@@ -40,7 +40,7 @@ export interface PendingJournal {
   date: string;
   narration: string;
   reference: string | null;
-  postsTo: "Zoho Books" | "Pency";
+  postsTo: "Zoho Books" | "pency.ai";
   lines: { account: string; debit: number; credit: number; newAccount: boolean }[];
   total: number;
   /** Still inside the 24 hours in which a YES on WhatsApp posts it. */
@@ -94,7 +94,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 type ApprovalRow = typeof approvalQueue.$inferSelect;
 
-/** Pency's journal approvals: the ones waiting, and the ones it posted. */
+/** pency.ai's journal approvals: the ones waiting, and the ones it posted. */
 async function journalApprovals(orgId: string): Promise<ApprovalRow[]> {
   return db
     .select()
@@ -127,7 +127,7 @@ export function toPendingJournal(row: ApprovalRow, now = Date.now()): PendingJou
     date: p.date,
     narration: p.narration,
     reference: p.reference ?? null,
-    postsTo: p.ledger === "zoho" ? "Zoho Books" : "Pency",
+    postsTo: p.ledger === "zoho" ? "Zoho Books" : "pency.ai",
     lines: p.lines.map((l) => ({
       account: l.accountName,
       debit: l.debit,
@@ -256,7 +256,7 @@ export async function journalLinesFor(
 }
 
 /**
- * The accounts Pency's posted journals moved whose balance means something on
+ * The accounts pency.ai's posted journals moved whose balance means something on
  * its own (a wallet, an advance, a loan), newest first. Bank and cash accounts
  * are left out: the bank feed already shows those.
  */
@@ -291,7 +291,7 @@ export async function journalBalances(
   if (!wanted.length) return [];
   const ledger = conn ? zohoLedger(conn) : finaiLedger(orgId);
 
-  // An account Pency opened when it posted has no id in the draft: find it by name.
+  // An account pency.ai opened when it posted has no id in the draft: find it by name.
   let chart: LedgerAccount[] | null = null;
   if (wanted.some((w) => !w.id)) {
     chart = await ledger.listAccounts().catch(() => null);
@@ -348,7 +348,7 @@ export function sortAccounts(accounts: LedgerAccount[]): JournalAccountOption[] 
 
 /**
  * The accounts a new journal can use, from the same books the draft will be
- * checked and posted against (Zoho Books when connected, else Pency's ledger).
+ * checked and posted against (Zoho Books when connected, else pency.ai's ledger).
  */
 export async function journalAccounts(
   userId: string | null,
