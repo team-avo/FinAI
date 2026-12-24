@@ -1,12 +1,15 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { trustedOrigins } from "@/lib/auth-origins";
 import { db } from "@/lib/db/client";
 import { accounts, sessions, users, verifications } from "@/lib/db/schema";
 
 export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET ?? "dev-secret-change-before-production",
   baseURL: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  // pency.ai and the old Vercel address both sign in during the move.
+  trustedOrigins: trustedOrigins(),
 
   database: drizzleAdapter(db, {
     provider: "pg",
