@@ -1,4 +1,4 @@
-/* FinAI landing page — WhatsApp's dark-mode palette: #0b141a / #111b21 / #202c33
+/* Pency landing page — WhatsApp's dark-mode palette: #0b141a / #111b21 / #202c33
    greys, #25d366 and #00a884 greens, #005c4b sent bubbles and #53bdeb ticks.
    Motion is CSS-only except the hero chat (chat-demo.tsx) and pointer effects
    (landing-effects.tsx). Everything stops under prefers-reduced-motion. */

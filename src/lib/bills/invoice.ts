@@ -4,7 +4,7 @@ import { GST_STATES, gstinCheckDigit } from "@/lib/zoho/client-details";
 import type { ZohoChartOfAccount, ZohoTax } from "@/lib/zoho/types";
 
 /**
- * A vendor's purchase invoice as FinAI reads it, and the checks done in code
+ * A vendor's purchase invoice as Pency reads it, and the checks done in code
  * before anyone is asked to add it to the books. Pure, so it's unit-tested.
  */
 
@@ -110,7 +110,7 @@ export function validGstin(gstin: string): boolean {
 }
 
 export interface InvoiceCheck {
-  /** Reasons FinAI can't add this bill by itself. */
+  /** Reasons Pency can't add this bill by itself. */
   blocking: string[];
   /** What the approver should know before saying YES. */
   warnings: string[];
@@ -135,7 +135,7 @@ export function checkPurchaseInvoice(
   const tax = inv.cgst + inv.sgst + inv.igst + inv.cess;
 
   if (inv.currency !== "INR") {
-    blocking.push(`It's in ${inv.currency}; FinAI only adds rupee bills, so add this one in Zoho.`);
+    blocking.push(`It's in ${inv.currency}; Pency only adds rupee bills, so add this one in Zoho.`);
   }
   if (!inv.total || inv.total <= 0) blocking.push("I couldn't read the invoice total.");
   if (inv.lines.length === 0) blocking.push("I couldn't read what was bought or its amounts.");

@@ -54,9 +54,9 @@ export function AdminShell({
       <aside className={a.side}>
         <div className={a.brand}>
           <span className={a.logoMark} aria-hidden="true">
-            Fi
+            P
           </span>
-          <span className={a.logoText}>FinAI</span>
+          <span className={a.logoText}>Pency</span>
           <span className={a.adminTag}>Super admin</span>
         </div>
 
@@ -99,7 +99,7 @@ export function AdminShell({
 
         <div className={a.sideFoot}>
           <Link href="/dashboard" className={a.backLink}>
-            <ArrowLeft size={15} /> Back to FinAI
+            <ArrowLeft size={15} /> Back to Pency
           </Link>
           <div className={a.me}>
             <span className={a.avatar} aria-hidden="true">

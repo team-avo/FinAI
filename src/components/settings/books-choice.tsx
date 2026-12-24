@@ -17,21 +17,21 @@ const OPTIONS: { system: BooksSystem; title: string; hint: string }[] = [
   {
     system: "zoho",
     title: "Zoho Books",
-    hint: "FinAI adds invoices, bills, expenses and journals straight to your Zoho Books.",
+    hint: "Pency adds invoices, bills, expenses and journals straight to your Zoho Books.",
   },
   {
     system: "tally",
     title: "TallyPrime",
-    hint: "FinAI keeps the entries, and you import them into TallyPrime with a file. Invoicing on WhatsApp needs Zoho Books for now.",
+    hint: "Pency keeps the entries, and you import them into TallyPrime with a file. Invoicing on WhatsApp needs Zoho Books for now.",
   },
   {
     system: "finai",
-    title: "FinAI only",
-    hint: "FinAI keeps your books. No other accounting software.",
+    title: "Pency only",
+    hint: "Pency keeps your books. No other accounting software.",
   },
 ];
 
-const LABEL: Record<BooksSystem, string> = { zoho: "Zoho Books", tally: "TallyPrime", finai: "FinAI" };
+const LABEL: Record<BooksSystem, string> = { zoho: "Zoho Books", tally: "TallyPrime", finai: "Pency" };
 
 /** Settings → Integrations: where the company keeps its books. */
 export function BooksChoiceCard() {
@@ -66,7 +66,7 @@ export function BooksChoiceCard() {
           {!query.isLoading && query.data?.chosen === null && <Badge variant="warning">Not chosen</Badge>}
         </CardTitle>
         <CardDescription>
-          FinAI records what you send on WhatsApp, email and here in one place, and only there.
+          Pency records what you send on WhatsApp, email and here in one place, and only there.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -126,7 +126,7 @@ function thisFinancialYear(): { from: string; to: string } {
 
 const TYPE_ORDER = ["Sales", "Purchase", "Payment", "Receipt", "Contra", "Journal"];
 
-/** Settings → Integrations, for TallyPrime: download FinAI's entries as Tally import files. */
+/** Settings → Integrations, for TallyPrime: download Pency's entries as Tally import files. */
 export function TallyExportCard() {
   const [range, setRange] = useState(thisFinancialYear);
   const valid = Boolean(range.from && range.to && range.from <= range.to);
@@ -149,7 +149,7 @@ export function TallyExportCard() {
           Import into TallyPrime
         </CardTitle>
         <CardDescription>
-          Download FinAI's entries for a period and import them into your company in TallyPrime.
+          Download Pency's entries for a period and import them into your company in TallyPrime.
           Importing the same entry again should update it rather than add it twice.
         </CardDescription>
       </CardHeader>
@@ -200,9 +200,9 @@ export function TallyExportCard() {
           </li>
         </ol>
         <p className="text-[12px] text-fg-muted">
-          Import the ledgers first, so every entry finds its ledger. The ledgers use FinAI's
+          Import the ledgers first, so every entry finds its ledger. The ledgers use Pency's
           account names. If TallyPrime already has the same account under another name, rename it
-          there to FinAI's name before importing, so the entries land in it.
+          there to Pency's name before importing, so the entries land in it.
         </p>
       </CardContent>
     </Card>

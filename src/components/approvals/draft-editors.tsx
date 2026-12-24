@@ -92,7 +92,7 @@ export function JournalDraftEditor({
     () => new Set((accountsQ.data?.accounts ?? []).map((a) => normaliseName(a.name))),
     [accountsQ.data],
   );
-  const postsTo = payload.ledger === "finai" ? "FinAI's books" : "Zoho Books";
+  const postsTo = payload.ledger === "finai" ? "Pency's books" : "Zoho Books";
 
   const setLine = (key: string, patch: Partial<FormLine>) =>
     setForm((f) => ({ ...f, lines: f.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) }));

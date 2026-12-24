@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 type NavItem = { href: string; icon: LucideIcon; label: string; badge?: "approvals" };
 
 // The customer portal. Everything here reads the company's books (Zoho Books
-// when connected, else what FinAI recorded); new bills and invoices still come
+// when connected, else what Pency recorded); new bills and invoices still come
 // in through WhatsApp and wait in Approvals.
 const SECTIONS: { title: string | null; items: NavItem[] }[] = [
   {
@@ -34,7 +34,7 @@ const SECTIONS: { title: string | null; items: NavItem[] }[] = [
     items: [
       { href: "/dashboard", icon: House, label: "Home" },
       { href: "/approvals", icon: ClipboardCheck, label: "Approvals", badge: "approvals" },
-      { href: "/activity", icon: Sparkles, label: "FinAI activity" },
+      { href: "/activity", icon: Sparkles, label: "Pency activity" },
     ],
   },
   {
@@ -75,7 +75,7 @@ export function Sidebar({
   onToggle: () => void;
 }) {
   const pathname = usePathname();
-  // Only the FinAI team's super admins see the link to the admin portal.
+  // Only the Pency team's super admins see the link to the admin portal.
   const access = trpc.admin.access.useQuery(undefined, { staleTime: 5 * 60_000 });
   const overview = trpc.home.overview.useQuery(undefined, { staleTime: 60_000, retry: false });
   const pending = overview.data?.approvals.pending ?? 0;
@@ -89,17 +89,17 @@ export function Sidebar({
         {/* Logo: the same green "Fi" mark as the landing page. */}
         <Link
           href="/dashboard"
-          aria-label="FinAI home"
+          aria-label="Pency home"
           className={cn(
             "flex h-14 shrink-0 items-center gap-2.5",
             collapsed ? "justify-center" : "px-4",
           )}
         >
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[linear-gradient(135deg,#25d366,#00a884)] text-[12.5px] font-extrabold text-[#04210f] shadow-[0_0_18px_-4px_rgba(37,211,102,0.7)]">
-            Fi
+            P
           </span>
           {!collapsed && (
-            <span className="text-[17px] font-extrabold tracking-tight text-fg">FinAI</span>
+            <span className="text-[17px] font-extrabold tracking-tight text-fg">Pency</span>
           )}
         </Link>
 

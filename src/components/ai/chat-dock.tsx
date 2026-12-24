@@ -106,7 +106,7 @@ export function ChatDock({ open, onClose }: { open: boolean; onClose: () => void
             <Bot className="h-3.5 w-3.5 text-accent" />
           </div>
           <div>
-            <p className="text-[13px] font-medium text-fg">FinAI Assistant</p>
+            <p className="text-[13px] font-medium text-fg">Pency Assistant</p>
           </div>
           <Button
             variant="ghost"

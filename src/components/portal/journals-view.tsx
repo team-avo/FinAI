@@ -71,7 +71,7 @@ export function JournalsView() {
   const exportCsv = () =>
     downloadCsv(
       `finai-journals-${isoDay(new Date())}.csv`,
-      ["Date", "Journal", "Narration", "Reference", "Amount", "Posted by FinAI"],
+      ["Date", "Journal", "Narration", "Reference", "Amount", "Posted by Pency"],
       shown.map((j) => [
         j.date,
         j.number ?? "",
@@ -89,8 +89,8 @@ export function JournalsView() {
         title="Journals"
         description={
           source === "zoho"
-            ? "Manual journal entries in Zoho Books, including the ones FinAI posted after you said yes on WhatsApp."
-            : "Journal entries in FinAI’s books, including the ones FinAI posted after you said yes on WhatsApp."
+            ? "Manual journal entries in Zoho Books, including the ones Pency posted after you said yes on WhatsApp."
+            : "Journal entries in Pency’s books, including the ones Pency posted after you said yes on WhatsApp."
         }
         actions={
           <>
@@ -110,11 +110,11 @@ export function JournalsView() {
         <StatTile
           label="Journals"
           value={journals.length}
-          sub={source === "zoho" ? "In Zoho Books" : "In FinAI’s books"}
+          sub={source === "zoho" ? "In Zoho Books" : "In Pency’s books"}
           icon={BookOpen}
         />
         <StatTile
-          label="Posted by FinAI"
+          label="Posted by Pency"
           value={byFinai.length}
           sub={byFinai[0] ? `Latest ${fmtDate(byFinai[0].date)}` : "None yet"}
           icon={Sparkles}
@@ -160,7 +160,7 @@ export function JournalsView() {
               }}
               options={[
                 { value: "all", label: "All", count: journals.length },
-                { value: "finai", label: "Posted by FinAI", count: byFinai.length },
+                { value: "finai", label: "Posted by Pency", count: byFinai.length },
               ]}
             />
             <SearchBox
@@ -175,7 +175,7 @@ export function JournalsView() {
             <EmptyState
               icon={BookOpen}
               title="No journal entries yet"
-              body="Write one here, or tell FinAI on WhatsApp, e.g. “Paid ₹275 for Uber rides from the Uber wallet”. Either way you see the entry and the balances before it’s posted."
+              body="Write one here, or tell Pency on WhatsApp, e.g. “Paid ₹275 for Uber rides from the Uber wallet”. Either way you see the entry and the balances before it’s posted."
               action={<PrimaryLink href="/journals/new">New journal</PrimaryLink>}
             />
           ) : shown.length === 0 ? (
@@ -218,7 +218,7 @@ export function JournalsView() {
           )}
         </Card>
 
-        <Card title="Balances FinAI tracks" icon={Wallet}>
+        <Card title="Balances Pency tracks" icon={Wallet}>
           {balances.isLoading ? (
             <div className="space-y-2" role="status" aria-busy="true">
               <span className="sr-only">Loading balances…</span>
@@ -232,7 +232,7 @@ export function JournalsView() {
             </p>
           ) : !balances.data?.length ? (
             <p className="text-[13px] leading-relaxed text-fg-muted">
-              Wallets, advances and loans that FinAI’s journals move show here with what’s left in
+              Wallets, advances and loans that Pency’s journals move show here with what’s left in
               them, e.g. an Uber wallet after the rides paid from it.
             </p>
           ) : (
@@ -327,7 +327,7 @@ function JournalItem({
           <span className="text-fg">{j.narration || "No narration"}</span>
           {j.byFinai && (
             <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-1.5 py-0.5 align-middle text-[10.5px] font-semibold text-brand">
-              <Sparkles className="h-3 w-3" /> FinAI
+              <Sparkles className="h-3 w-3" /> Pency
             </span>
           )}
           {j.status === "draft" && (

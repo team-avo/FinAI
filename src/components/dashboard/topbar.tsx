@@ -15,13 +15,13 @@ const ROUTE_LABELS: Record<string, string> = {
   "/expenses": "Bills & expenses",
   "/reports": "Reports",
   "/settings": "Settings",
-  "/activity": "FinAI activity",
+  "/activity": "Pency activity",
   "/approvals": "Approvals",
 };
 
 function getBreadcrumb(pathname: string): string {
   const base = `/${pathname.split("/")[1]}`;
-  return ROUTE_LABELS[base] ?? "FinAI";
+  return ROUTE_LABELS[base] ?? "Pency";
 }
 
 export function Topbar({ onOpenChat }: { onOpenChat?: () => void }) {

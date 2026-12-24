@@ -102,7 +102,7 @@ const GLOSSARY: Record<string, Entry> = {
   tam: {
     term: "TAM",
     plain:
-      "Total Addressable Market — the full yearly revenue available if every business that could use FinAI actually paid for it.",
+      "Total Addressable Market — the full yearly revenue available if every business that could use Pency actually paid for it.",
     analogy: "The size of the whole pond, before you count the fish you can realistically catch.",
   },
 };
@@ -318,7 +318,7 @@ export function Explainer() {
       {/* sticky header */}
       <header className="bar">
         <Link href="/" className="brand">
-          Fin<span>AI</span>
+          Pency
           <em>· explained</em>
         </Link>
         <div className="bar-right">
@@ -340,13 +340,13 @@ export function Explainer() {
       {/* ---------- HERO ---------- */}
       <section className="hero band">
         <div className="wrap">
-          <div className="eyebrow rv">FinAI · explained, for investors</div>
+          <div className="eyebrow rv">Pency · explained, for investors</div>
           <h1 className="rv d1">
             The WhatsApp accountant for India&apos;s{" "}
             <span className="hl">15 million</span> small businesses.
           </h1>
           <p className="lead rv d2">
-            Snap a bill, send a voice note, or type a line — and FinAI keeps real,{" "}
+            Snap a bill, send a voice note, or type a line — and Pency keeps real,{" "}
             <T id="gst" />-correct books that keep themselves. No software to learn, no
             shoebox of receipts. This page walks through the whole story in plain English.
           </p>
@@ -377,7 +377,7 @@ export function Explainer() {
             {[
               { n: "01", h: "The customer", b: <>India has 15 million <T id="gst" />-registered small businesses. Almost all run on WhatsApp &amp; UPI — almost none keep real books.</> },
               { n: "02", h: "The problem", b: <>&ldquo;The books&rdquo; are a shoebox handed to a <T id="ca" /> each quarter. A <T id="gst" /> slip-up becomes a notice — or quietly loses the business its <T id="itc" />.</> },
-              { n: "03", h: "What FinAI does", b: <>A chat message becomes a real <T id="de" />, <T id="gst" />-correct <T id="bor" /> — trustworthy enough for a bank or the tax office.</> },
+              { n: "03", h: "What Pency does", b: <>A chat message becomes a real <T id="de" />, <T id="gst" />-correct <T id="bor" /> — trustworthy enough for a bank or the tax office.</> },
               { n: "04", h: "The prize", b: <>Clean books are the key to the ₹28 lakh crore <T id="creditgap" />. Keep the books, and you can help them borrow.</> },
             ].map((c) => (
               <div className="tcard rv" key={c.n}>
@@ -447,7 +447,7 @@ export function Explainer() {
           <div className="kicker rv">How it works · try it</div>
           <h2 className="h2 rv">Snap it, say it, or type it — and watch it become books.</h2>
           <p className="body rv">
-            Pick how a busy owner might capture a transaction. FinAI reads it and posts a correct{" "}
+            Pick how a busy owner might capture a transaction. Pency reads it and posts a correct{" "}
             <T id="journal" />, tax split and all.
           </p>
           <Demo pick={demoPick} setPick={setDemoPick} Term={T} />
@@ -455,7 +455,7 @@ export function Explainer() {
           <div className="pipe rv">
             {[
               { h: "You send", b: "a photo, voice note or line of text on WhatsApp" },
-              { h: "FinAI reads it", b: "AI pulls out the vendor, amount, date and tax" },
+              { h: "Pency reads it", b: "AI pulls out the vendor, amount, date and tax" },
               { h: "Rules do the maths", b: "a tax engine (not guesswork) computes the GST split" },
               { h: "It posts to your books", b: "a balanced, double-entry journal entry" },
               { h: "You get reports", b: "GST-ready filings and a real balance sheet" },
@@ -492,7 +492,7 @@ export function Explainer() {
               <h3 className="h3">Why the <T id="gst" /> split matters</h3>
               <p className="body">
                 Sell inside your state and the tax splits into CGST + SGST; sell to another state and it
-                becomes IGST. Get that wrong and your filings are wrong. FinAI figures out which, every
+                becomes IGST. Get that wrong and your filings are wrong. Pency figures out which, every
                 time, from the buyer&apos;s location — you saw it do exactly that in the demo above.
               </p>
             </div>
@@ -502,7 +502,7 @@ export function Explainer() {
               { n: "Tally", d: "Lives on one old Windows PC. Nothing is real-time." },
               { n: "“Khata” apps", d: "Just a running tally of who owes whom. Not real accounts." },
               { n: "Zoho / ClearTax", d: "Powerful — but built for an accountant to drive, not the owner." },
-              { n: "FinAI", d: <><T id="de" />, <T id="gst" />-correct books from a chat — trusted by a bank or the tax office.</>, win: true },
+              { n: "Pency", d: <><T id="de" />, <T id="gst" />-correct books from a chat — trusted by a bank or the tax office.</>, win: true },
             ].map((c) => (
               <div className={`cc rv${c.win ? " win" : ""}`} key={c.n}>
                 <div className="cc-name">{c.n}</div>
@@ -519,7 +519,7 @@ export function Explainer() {
           <div className="kicker rv">The wedge — the clever bit</div>
           <h2 className="h2 rv">We claw back the tax refund every rival lets you lose.</h2>
           <p className="body rv">
-            Because FinAI keeps the books in real time, it continuously{" "}
+            Because Pency keeps the books in real time, it continuously{" "}
             <T id="reconcile" />s them against the government&apos;s <T id="gstr2b" /> and warns you{" "}
             <em>before</em> the deadline when a supplier hasn&apos;t filed — so you don&apos;t silently lose
             your <T id="itc" />. That&apos;s money found, not features added.
@@ -527,14 +527,14 @@ export function Explainer() {
           <div className="cliff rv">
             <div className="cliff-track">
               <span className="cliff-dot" style={{ left: "6%" }}><i /><em>You buy supplies, pay GST</em></span>
-              <span className="cliff-dot warn" style={{ left: "58%" }}><i /><em>Supplier hasn&apos;t filed — FinAI alerts you</em></span>
+              <span className="cliff-dot warn" style={{ left: "58%" }}><i /><em>Supplier hasn&apos;t filed — Pency alerts you</em></span>
               <span className="cliff-dot bad" style={{ left: "92%" }}><i /><em>30 Nov: credit lost forever</em></span>
             </div>
-            <div className="cliff-cap">The ITC clock — FinAI acts in the gap nobody else watches.</div>
+            <div className="cliff-cap">The ITC clock — Pency acts in the gap nobody else watches.</div>
           </div>
           <p className="body rv">
             No one else does this, because the incumbents are fenced out: Tally lives on a desktop, the
-            khata apps aren&apos;t real books, and the filing tools only wake up once a quarter. FinAI sits
+            khata apps aren&apos;t real books, and the filing tools only wake up once a quarter. Pency sits
             in the one spot — continuous, owner-facing, compliant — that each rival&apos;s own business
             model pushes it away from. That&apos;s what makes it a <T id="wedge" />.
           </p>
@@ -578,7 +578,7 @@ export function Explainer() {
           </div>
           <p className="body rv">
             Small businesses do pay for software that&apos;s load-bearing for tax — Tally earns ~₹850 crore a
-            year from them. FinAI starts as that compliance-critical subscription, then climbs a ladder:
+            year from them. Pency starts as that compliance-critical subscription, then climbs a ladder:
           </p>
           <div className="ladder rv">
             {[
@@ -603,7 +603,7 @@ export function Explainer() {
       <section className="sec close">
         <div className="wrap">
           <div className="kicker rv">You get it now</div>
-          <h2 className="h2 big rv">That&apos;s <span className="hl">FinAI</span>.</h2>
+          <h2 className="h2 big rv">That&apos;s <span className="hl">Pency</span>.</h2>
           <p className="lead rv">
             The WhatsApp-native accountant for India&apos;s 15 million small businesses — snap a bill, and
             your books keep themselves, <T id="gst" />-correct and lender-ready.
@@ -640,7 +640,7 @@ export function Explainer() {
         </div>
         <footer className="foot">
           <span className="brand">
-            Fin<span>AI</span>
+            Pency
           </span>
           <span className="mono">AI-native accounting · built for India</span>
           <span className="mono">© 2026</span>
@@ -708,7 +708,7 @@ function Demo({
       <div className="demo-flow" key={d.key}>
         <div className="bubble">{d.input}</div>
         <div className="reads">
-          FinAI reads it <span className="dots"><i /><i /><i /></span>
+          Pency reads it <span className="dots"><i /><i /><i /></span>
         </div>
         <div className="jcard">
           <div className="jcard-top">

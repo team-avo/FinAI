@@ -70,7 +70,7 @@ describe.skipIf(!process.env.DATABASE_URL)("whatsapp settings router", () => {
   it("gives an owner a single-use code, a wa.me link and a QR code for their own number", async () => {
     const r = await as(OWNER, "owner").createCode({ for: "me" });
     expect(r.message).toBe(
-      `Hi FinAI, I'm owner from Acme Traders, and here are my organization details.\n\nCompany: Acme Traders\n\nMy joining code is ${r.code.slice(0, 4)}-${r.code.slice(4)}.`,
+      `Hi Pency, I'm owner from Acme Traders, and here are my organization details.\n\nCompany: Acme Traders\n\nMy joining code is ${r.code.slice(0, 4)}-${r.code.slice(4)}.`,
     );
     expect(r.link).toBe(`https://wa.me/919800000000?text=${encodeURIComponent(r.message)}`);
     expect(r.qr).toMatch(/^data:image\/png;base64,/);

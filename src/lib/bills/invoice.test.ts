@@ -159,7 +159,7 @@ describe("checkPurchaseInvoice", () => {
 
   it("won't add a foreign-currency invoice or one without a total", () => {
     expect(checkPurchaseInvoice(invoice({ currency: "USD" }), business).blocking).toEqual([
-      "It's in USD; FinAI only adds rupee bills, so add this one in Zoho.",
+      "It's in USD; Pency only adds rupee bills, so add this one in Zoho.",
     ]);
     expect(checkPurchaseInvoice(invoice({ total: null }), business).blocking).toEqual([
       "I couldn't read the invoice total.",

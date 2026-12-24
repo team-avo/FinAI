@@ -4,7 +4,7 @@ import { isSuperAdmin } from "@/lib/auth/super-admin";
 
 /**
  * Where the sign-in form sends people who didn't ask for a particular page:
- * FinAI's super admins land in their portal, everyone else on their dashboard.
+ * Pency's super admins land in their portal, everyone else on their dashboard.
  * Decided here on the server, so the sign-in page itself never mentions /admin.
  */
 export async function GET(req: Request) {

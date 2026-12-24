@@ -346,7 +346,7 @@ const STEPS = [
   {
     label: "Setup",
     heading: "Address and accounting",
-    sub: "So FinAI fits the way you keep your books today.",
+    sub: "So Pency fits the way you keep your books today.",
   },
   { label: "Review", heading: "Check and submit", sub: "Make sure everything looks right." },
 ] as const;
@@ -642,7 +642,7 @@ function SignupDialog({
       rows: [
         ["Address", [data.address, data.city, data.state, data.pin].filter(Boolean).join(", ")],
         ["Accounting software", data.books],
-        ["People using FinAI", data.users],
+        ["People using Pency", data.users],
         ["Invoices per month", data.invoices],
       ],
     },
@@ -841,14 +841,14 @@ function SignupDialog({
                           aria-invalid={errors.phone ? true : undefined}
                           aria-describedby={describedBy(
                             "phone",
-                            "The number you'll message FinAI from.",
+                            "The number you'll message Pency from.",
                           )}
                           onChange={(e) =>
                             set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))
                           }
                         />
                       </div>,
-                      { hint: "The number you'll message FinAI from." },
+                      { hint: "The number you'll message Pency from." },
                     )}
                   </div>
                 )}
@@ -869,7 +869,7 @@ function SignupDialog({
                       {select("books", "Accounting software", BOOKS)}
                     </div>
                     <div className={c.row2}>
-                      {select("users", "People who'll use FinAI", TEAM_SIZES, { optional: true })}
+                      {select("users", "People who'll use Pency", TEAM_SIZES, { optional: true })}
                       {select("invoices", "Invoices per month", INVOICE_VOLUMES, {
                         optional: true,
                       })}
@@ -911,7 +911,7 @@ function SignupDialog({
                         onChange={(e) => set("consent", e.target.checked)}
                       />
                       <span>
-                        I'm authorised to sign up this company, and FinAI may contact me about this
+                        I'm authorised to sign up this company, and Pency may contact me about this
                         request.
                       </span>
                     </label>

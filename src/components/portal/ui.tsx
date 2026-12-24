@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 const retry = (count: number, err: { data?: { code?: string } | null }) =>
   err.data?.code !== "UNAUTHORIZED" && count < 2;
 
-/** The company's books (Zoho Books when connected, else FinAI's records). */
+/** The company's books (Zoho Books when connected, else Pency's records). */
 export function useBooks() {
   const q = trpc.aggregate.get.useQuery(undefined, { staleTime: 5 * 60_000, retry });
   useSignedOutRedirect(q.error?.data?.code);
@@ -480,7 +480,7 @@ export function SourceNote({
         <>From Zoho Books{generatedAt && ` · updated ${timeAgo(generatedAt)}`}</>
       ) : (
         <>
-          From what FinAI has recorded ·{" "}
+          From what Pency has recorded ·{" "}
           <Link
             href="/settings?tab=integrations"
             className="font-medium text-brand hover:underline"

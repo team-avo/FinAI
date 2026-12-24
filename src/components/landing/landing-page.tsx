@@ -67,7 +67,7 @@ const STEPS = [
   },
   {
     icon: ScanLine,
-    title: "FinAI reads it",
+    title: "Pency reads it",
     body: "It picks out amounts, dates, parties and GST, and suggests a category.",
   },
   {
@@ -93,7 +93,7 @@ const CONTROLS = [
   {
     icon: UserCheck,
     title: "Only numbers you approve",
-    body: "FinAI replies only to the WhatsApp numbers you've added.",
+    body: "Pency replies only to the WhatsApp numbers you've added.",
     state: "Allow-list",
   },
   {
@@ -105,7 +105,7 @@ const CONTROLS = [
   {
     icon: BookOpenCheck,
     title: "Your books, your account",
-    body: "Everything is kept in your own Zoho Books. FinAI works inside it.",
+    body: "Everything is kept in your own Zoho Books. Pency works inside it.",
     state: "Zoho Books",
   },
 ];
@@ -133,7 +133,7 @@ export function LandingPage() {
 
         <header className={s.nav}>
           <div className={s.navIn}>
-            <Link href="/" aria-label="FinAI home">
+            <Link href="/" aria-label="Pency home">
               <Logo />
             </Link>
             <nav className={s.navLinks} aria-label="Page sections">
@@ -177,7 +177,7 @@ export function LandingPage() {
                   </span>
                 </h1>
                 <p className={s.lead}>
-                  FinAI is an AI accountant that lives in your WhatsApp. Send it a bill, a bank
+                  Pency is an AI accountant that lives in your WhatsApp. Send it a bill, a bank
                   statement or a question. It keeps your books in Zoho Books up to date and shows
                   you where your money went.
                 </p>
@@ -214,7 +214,7 @@ export function LandingPage() {
                     className={s.phone}
                     data-tilt=""
                     role="img"
-                    aria-label="A WhatsApp chat with FinAI: an invoice request becomes a draft invoice, a bank statement is read, and a P&L picture comes back."
+                    aria-label="A WhatsApp chat with Pency: an invoice request becomes a draft invoice, a bank statement is read, and a P&L picture comes back."
                   >
                     <ChatDemo />
                   </div>
@@ -267,7 +267,7 @@ export function LandingPage() {
           </section>
 
           {/* ───────── rails ───────── */}
-          <section className={s.rails} aria-label="What FinAI works with">
+          <section className={s.rails} aria-label="What Pency works with">
             <div className={s.marquee}>
               <div className={s.track}>
                 {[0, 1].map((copy) =>
@@ -295,7 +295,7 @@ export function LandingPage() {
                 <span className={s.grad}>A real invoice out.</span>
               </h2>
               <p className={s.secLead}>
-                Behind the friendly reply, FinAI turns your words into structured data and drafts a
+                Behind the friendly reply, Pency turns your words into structured data and drafts a
                 GST invoice for you to check. Approve it, and it's raised in Zoho Books and sent to
                 your client.
               </p>
@@ -313,7 +313,7 @@ export function LandingPage() {
               </div>
 
               <div className={`${s.glass} ${s.pane} ${s.reveal}`}>
-                <span className={s.paneTag}>02 · FinAI understands</span>
+                <span className={s.paneTag}>02 · Pency understands</span>
                 <pre className={s.code}>
                   <span className={s.k}>customer</span>:{" "}
                   <span className={s.s}>"Greenleaf Retail"</span>
@@ -425,7 +425,7 @@ export function LandingPage() {
                   <div className={s.pnlFrame}>
                     <Image
                       src="/landing/pnl-sample-nov.png"
-                      alt="Sample FinAI P&L picture: ₹9,77,500 net profit for November, money in against money out, and spending split by category"
+                      alt="Sample Pency P&L picture: ₹9,77,500 net profit for November, money in against money out, and spending split by category"
                       width={1080}
                       height={1718}
                       sizes="(max-width: 1023px) 90vw, 440px"
@@ -440,14 +440,14 @@ export function LandingPage() {
                 </span>
                 <h3>Invoice by message</h3>
                 <p>
-                  Say who, what and how much. FinAI drafts the GST invoice and waits for your
+                  Say who, what and how much. Pency drafts the GST invoice and waits for your
                   review.
                 </p>
                 <div className={s.cardVis}>
                   <p className={s.term}>
                     <b>you ›</b> invoice Greenleaf ₹4,50,000
                     <br />
-                    <b>FinAI ›</b> INV-0042 · ₹5,31,000 incl. GST
+                    <b>Pency ›</b> INV-0042 · ₹5,31,000 incl. GST
                     <br />
                     <em>→ waiting for your review</em>
                   </p>
@@ -460,7 +460,7 @@ export function LandingPage() {
                 </span>
                 <h3>Snap a bill</h3>
                 <p>
-                  Send a photo of a supplier bill. FinAI reads the supplier, amount, date and GST.
+                  Send a photo of a supplier bill. Pency reads the supplier, amount, date and GST.
                 </p>
                 <div className={`${s.cardVis} ${s.receiptWrap}`}>
                   <div className={s.receipt} aria-hidden="true">
@@ -546,7 +546,7 @@ export function LandingPage() {
                   <h2 className={s.h2}>
                     AI that asks <span className={s.grad}>before it acts.</span>
                   </h2>
-                  <p className={s.secLead}>FinAI does the busywork. The decisions stay with you.</p>
+                  <p className={s.secLead}>Pency does the busywork. The decisions stay with you.</p>
                 </header>
                 <ul className={s.checks}>
                   {CONTROLS.map((c, i) => (
@@ -578,7 +578,7 @@ export function LandingPage() {
                     <i />
                     Live
                   </span>
-                  <span className={s.consoleTitle}>FinAI guard</span>
+                  <span className={s.consoleTitle}>Pency guard</span>
                   <span className={s.consoleStat}>3 events today</span>
                 </div>
 
@@ -709,7 +709,7 @@ export function LandingPage() {
             </p>
             <PlanCards />
             <p className={s.finalSignin}>
-              Already using FinAI?{" "}
+              Already using Pency?{" "}
               <Link href="/login">
                 Sign in <ArrowRight size={15} />
               </Link>
@@ -728,7 +728,7 @@ export function LandingPage() {
               <Link href="/explainer">For investors</Link>
               <Link href="/login">Sign in</Link>
             </nav>
-            <span>© 2026 FinAI</span>
+            <span>© 2026 Pency</span>
           </div>
         </footer>
 
@@ -744,9 +744,9 @@ function WaChat() {
     <div className={`${s.wa} ${s.waCard}`}>
       <div className={s.waHead} aria-hidden="true">
         <ArrowLeft size={18} />
-        <span className={s.waAvatar}>Fi</span>
+        <span className={s.waAvatar}>P</span>
         <span className={s.waWho}>
-          <span className={s.waName}>FinAI</span>
+          <span className={s.waName}>Pency</span>
           <span className={s.waStatus}>online</span>
         </span>
         <span className={s.waIcons}>
@@ -786,9 +786,9 @@ function Logo() {
   return (
     <span className={s.logo}>
       <span className={s.logoMark} aria-hidden="true">
-        Fi
+        P
       </span>
-      <span className={s.logoWord}>FinAI</span>
+      <span className={s.logoWord}>Pency</span>
     </span>
   );
 }

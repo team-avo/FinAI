@@ -43,7 +43,7 @@ interface CreatedCode {
 }
 
 /**
- * Settings → Integrations: link a phone to this company on FinAI's WhatsApp.
+ * Settings → Integrations: link a phone to this company on Pency's WhatsApp.
  * A one-time code goes into a wa.me link and QR code; sending the pre-filled
  * message with the code from the phone proves it's theirs and links it. The
  * code can also be typed into the chat by hand.
@@ -86,7 +86,7 @@ export function WhatsAppConnectCard() {
           Connect WhatsApp
         </CardTitle>
         <CardDescription>
-          Chat with FinAI on WhatsApp: send bill photos to record expenses, ask about invoices, and
+          Chat with Pency on WhatsApp: send bill photos to record expenses, ask about invoices, and
           draft Zoho invoices. Open the link on your phone, or scan the QR code, and send the
           message it fills in. Sending it proves the number is yours.
         </CardDescription>
@@ -100,7 +100,7 @@ export function WhatsAppConnectCard() {
           </p>
         ) : !status.data.configured ? (
           <p className="text-[13px] text-fg-muted">
-            FinAI's WhatsApp number isn't set up on this deployment yet.
+            Pency's WhatsApp number isn't set up on this deployment yet.
           </p>
         ) : (
           <>
@@ -134,7 +134,7 @@ export function WhatsAppConnectCard() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Not on FinAI</SelectItem>
+                      <SelectItem value="none">Not on Pency</SelectItem>
                       {members.data
                         ?.filter((m) => !m.isSelf)
                         .map((m) => (
@@ -169,7 +169,7 @@ export function WhatsAppConnectCard() {
                 {/* biome-ignore lint/performance/noImgElement: a data: URL made on the server; next/image adds nothing */}
                 <img
                   src={created.qr}
-                  alt="QR code that opens a WhatsApp chat with FinAI, with the joining message typed in"
+                  alt="QR code that opens a WhatsApp chat with Pency, with the joining message typed in"
                   width={160}
                   height={160}
                   className="rounded bg-white p-1"
@@ -246,7 +246,7 @@ export function WhatsAppConnectCard() {
                             size="sm"
                             disabled={unlink.isPending}
                             onClick={() => {
-                              if (window.confirm(`Remove ${l.number} from FinAI on WhatsApp?`)) {
+                              if (window.confirm(`Remove ${l.number} from Pency on WhatsApp?`)) {
                                 unlink.mutate({ id: l.id });
                               }
                             }}

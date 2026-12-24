@@ -147,7 +147,7 @@ describe.skipIf(!process.env.DATABASE_URL)("TallyPrime books", () => {
       alreadyExisted: false,
     });
     expect(recordedText(r)).toBe(
-      "✅ Added bill KH/221 from Khanna Hardware (test) for ₹11,800.00 to FinAI's books, under Stationery & Printing. It will be in your next TallyPrime import file.",
+      "✅ Added bill KH/221 from Khanna Hardware (test) for ₹11,800.00 to Pency's books, under Stationery & Printing. It will be in your next TallyPrime import file.",
     );
     expect((await recordApprovedBill(row)).alreadyExisted).toBe(true);
     const entries = await db

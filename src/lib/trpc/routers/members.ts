@@ -46,7 +46,7 @@ export const membersRouter = router({
     return rows.map((r) => ({ ...r, isSelf: r.userId === ctx.userId }));
   }),
 
-  // Add an existing FinAI user to this org (e.g. invite your CA as "viewer").
+  // Add an existing Pency user to this org (e.g. invite your CA as "viewer").
   // A full email-invite-to-signup flow is a follow-up; this covers users who
   // already have a login.
   add: protectedProcedure
@@ -63,7 +63,7 @@ export const membersRouter = router({
       if (!user) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: `No FinAI account for ${input.email}. Ask them to sign up first, then add them.`,
+          message: `No Pency account for ${input.email}. Ask them to sign up first, then add them.`,
         });
       }
 
@@ -224,7 +224,7 @@ export const membersRouter = router({
       try {
         await sendInviteEmail({
           to: email,
-          orgName: org?.name ?? "FinAI",
+          orgName: org?.name ?? "Pency",
           inviterName: inviter?.name ?? undefined,
           role: input.role,
           url,
@@ -260,7 +260,7 @@ export const membersRouter = router({
       .where(eq(signupRequests.inviteId, inv.id))
       .limit(1);
     return {
-      orgName: org?.name ?? "FinAI",
+      orgName: org?.name ?? "Pency",
       email: inv.email,
       role: inv.role,
       status: inv.status,
@@ -290,7 +290,7 @@ export const membersRouter = router({
       if (inv.expiresAt.getTime() < Date.now())
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "This link has expired. Ask the FinAI team to send a new one.",
+          message: "This link has expired. Ask the Pency team to send a new one.",
         });
 
       let user: { id: string };

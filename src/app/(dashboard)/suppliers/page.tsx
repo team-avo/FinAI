@@ -134,7 +134,7 @@ export default function SuppliersPage() {
           <p className="text-[12px] text-fg-muted leading-relaxed">
             Reliability = the share of a supplier&apos;s invoices that actually showed up in the government&apos;s GSTR-2B,
             scored only on months you&apos;ve reconciled. The <Network className="inline size-3 text-accent" /> <span className="text-accent">network</span> score
-            draws on filing behaviour across <b className="text-fg">every FinAI business</b> that&apos;s bought from a supplier — so you benefit from what
+            draws on filing behaviour across <b className="text-fg">every Pency business</b> that&apos;s bought from a supplier — so you benefit from what
             others have already seen{data.totals.networkVerified > 0 ? ` (${data.totals.networkVerified} of your suppliers are cross-checked today)` : ""}.
           </p>
         </>

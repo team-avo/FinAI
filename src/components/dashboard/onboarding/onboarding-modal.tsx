@@ -102,7 +102,7 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
 
                     <div className="space-y-3">
                       <h1 className="text-balance text-4xl font-bold tracking-tight text-fg leading-tight fin-fade-in-up fin-d-300">
-                        Welcome to <span className="text-accent">FinAI</span>
+                        Welcome to <span className="text-accent">Pency</span>
                       </h1>
                       <p className="text-fg-muted text-balance max-w-md mx-auto fin-fade-in-up fin-d-400">
                         Your AI accountant lives on WhatsApp. Let&apos;s set up your dashboard so it

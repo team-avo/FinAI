@@ -23,13 +23,13 @@ export const auth = betterAuth({
 
   hooks: {
     // Nobody can create an account from the browser: companies sign up on the
-    // landing page, the FinAI team approves them, and the approval email lets
+    // landing page, the Pency team approves them, and the approval email lets
     // the owner set a password (see src/lib/auth/create-account.ts). Calls made
     // on the server, like the seed scripts, have no request and still work.
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === "/sign-up/email" && ctx.request) {
         throw new APIError("FORBIDDEN", {
-          message: "Sign up on the FinAI website. We'll email you once your account is approved.",
+          message: "Sign up on the Pency website. We'll email you once your account is approved.",
         });
       }
     }),

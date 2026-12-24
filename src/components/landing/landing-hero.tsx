@@ -34,7 +34,7 @@ export function LandingHero() {
       </h1>
 
       <p className="text-balance text-center text-fg-muted text-base md:text-lg max-w-2xl mx-auto mt-6 leading-relaxed fin-fade-in-up fin-d-300">
-        FinAI is an AI agent that operates your books on WhatsApp. Bills, invoices, payments,
+        Pency is an AI agent that operates your books on WhatsApp. Bills, invoices, payments,
         GST, reports — all driven by chat. Zoho stays as your books of record. The bookkeeper goes away.
       </p>
 

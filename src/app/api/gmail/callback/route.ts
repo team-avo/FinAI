@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Google sends the person back here after they allow (or refuse) Gmail access.
- * Keeps the refresh token, encrypted, and asks Gmail to notify FinAI of new
+ * Keeps the refresh token, encrypted, and asks Gmail to notify Pency of new
  * email. Only email received from now on is looked at.
  */
 export async function GET(req: NextRequest) {
@@ -42,10 +42,10 @@ export async function GET(req: NextRequest) {
     // Google lets people untick the Gmail box on its consent screen.
     if (!tokens.scope.split(" ").includes(GMAIL_SCOPE)) {
       await revokeGoogleToken(tokens.accessToken);
-      return fail("Gmail wasn't connected: tick the box that lets FinAI read your email.");
+      return fail("Gmail wasn't connected: tick the box that lets Pency read your email.");
     }
     if (!tokens.refreshToken) {
-      return fail("Google didn't give FinAI lasting access. Please try connecting again.");
+      return fail("Google didn't give Pency lasting access. Please try connecting again.");
     }
     email = await getGmailAddress(tokens.accessToken);
   } catch (err) {

@@ -29,7 +29,7 @@ function BackHome({ className = "" }: { className?: string }) {
   );
 }
 
-// Two halves on a laptop: who FinAI is on the left, signing in on the right.
+// Two halves on a laptop: who Pency is on the left, signing in on the right.
 // On a phone they stack, with the heading first.
 export default function LoginPage() {
   return (
@@ -41,7 +41,7 @@ export default function LoginPage() {
         <section className="flex flex-col px-6 pt-6 pb-4 sm:px-10 lg:px-16 lg:py-12 xl:px-24">
           <div className="flex items-center justify-between gap-4">
             <Link href="/" className="font-mono text-2xl font-bold tracking-tight text-fg">
-              Fin<span className="text-accent">AI</span>
+              Pency
             </Link>
             <BackHome className="lg:hidden" />
           </div>
@@ -55,7 +55,7 @@ export default function LoginPage() {
               Bookkeeping as easy as <span className={s.glow}>sending a text.</span>
             </h1>
             <p className="mt-5 text-[15px] leading-relaxed text-fg-muted sm:text-base lg:mt-6 lg:text-lg">
-              FinAI is an AI accountant that lives in your WhatsApp. It keeps your books up to date
+              Pency is an AI accountant that lives in your WhatsApp. It keeps your books up to date
               and shows you where your money went.
             </p>
             <ul className="mt-8 hidden space-y-3 lg:block">
@@ -84,7 +84,7 @@ export default function LoginPage() {
 
           <div className="mx-auto my-auto w-full max-w-lg">
             <h2 className="text-2xl font-bold tracking-tight text-fg sm:text-3xl">
-              Sign in to FinAI
+              Sign in to Pency
             </h2>
             <p className="mt-2 text-[15px] text-fg-muted">
               Welcome back. Use the email and password for your company’s account.
@@ -97,7 +97,7 @@ export default function LoginPage() {
             </GlowBorder>
 
             <p className="mt-6 text-center text-[15px] text-fg-muted">
-              New to FinAI?{" "}
+              New to Pency?{" "}
               <Link href="/?signup=1" className="font-semibold text-brand hover:underline">
                 Sign up your company
               </Link>

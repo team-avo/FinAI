@@ -76,7 +76,7 @@ export function TerminalDemo() {
             <div className="h-2.5 w-2.5 rounded-full bg-negative/70" />
             <div className="h-2.5 w-2.5 rounded-full bg-warning/70" />
             <div className="h-2.5 w-2.5 rounded-full bg-positive/70" />
-            <span className="ml-2 text-[11px] font-mono text-fg-subtle">WhatsApp · FinAI Agent</span>
+            <span className="ml-2 text-[11px] font-mono text-fg-subtle">WhatsApp · Pency Agent</span>
             <div className="ml-auto flex items-center gap-1.5">
               <div className="h-1.5 w-1.5 rounded-full bg-positive animate-pulse" />
               <span className="text-[10px] font-mono text-fg-subtle">Online</span>

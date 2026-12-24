@@ -57,7 +57,7 @@ import {
 import { trpc } from "@/lib/trpc/client";
 import { cn } from "@/lib/utils";
 
-/** FinAI's WhatsApp number, digits only with country code (e.g. 919876543210). */
+/** Pency's WhatsApp number, digits only with country code (e.g. 919876543210). */
 const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
 const whatsappLink = (text: string) =>
   `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
@@ -71,14 +71,14 @@ const TOOLS: { icon: LucideIcon; title: string; body: string; try: string; where
   {
     icon: Receipt,
     title: "Record bills and receipts",
-    body: "Send a photo or PDF of any bill. FinAI reads the vendor, GSTIN, invoice number and tax, and records it.",
+    body: "Send a photo or PDF of any bill. Pency reads the vendor, GSTIN, invoice number and tax, and records it.",
     try: "📷 A photo of today's fuel bill",
     where: "WhatsApp",
   },
   {
     icon: FileText,
     title: "Raise invoices by chat",
-    body: "Say who to bill and for what. FinAI drafts the invoice in Zoho Books and sends it only after you approve.",
+    body: "Say who to bill and for what. Pency drafts the invoice in Zoho Books and sends it only after you approve.",
     try: "Invoice Sharma Textiles ₹45,000 for the March retainer",
     where: "WhatsApp",
   },
@@ -92,7 +92,7 @@ const TOOLS: { icon: LucideIcon; title: string; body: string; try: string; where
   {
     icon: Mic,
     title: "Speak instead of typing",
-    body: "Send a voice note in English or Hindi. FinAI turns it into an entry or an answer.",
+    body: "Send a voice note in English or Hindi. Pency turns it into an entry or an answer.",
     try: "🎙 “Paid ₹1,200 for printer ink today”",
     where: "WhatsApp",
   },
@@ -146,27 +146,27 @@ export function CustomerHome() {
   const steps: Step[] = [
     {
       title: "Account approved",
-      body: "Welcome to FinAI. Your company is set up.",
+      body: "Welcome to Pency. Your company is set up.",
       done: true,
     },
     {
       title: "Connect Zoho Books",
       body: data.zoho.connected
         ? `Connected to ${data.zoho.orgName ?? "Zoho Books"}.`
-        : "FinAI records bills and drafts invoices in your Zoho Books.",
+        : "Pency records bills and drafts invoices in your Zoho Books.",
       done: data.zoho.connected,
       action: { label: "Connect", href: "/settings?tab=integrations" },
     },
     {
       title: "Say hello on WhatsApp",
       body: data.whatsappUsed
-        ? "You're chatting with FinAI."
+        ? "You're chatting with Pency."
         : WHATSAPP_NUMBER
-          ? "Save FinAI's number and send your first message."
-          : "Your FinAI WhatsApp number will appear here once it's live.",
+          ? "Save Pency's number and send your first message."
+          : "Your Pency WhatsApp number will appear here once it's live.",
       done: data.whatsappUsed,
       action: WHATSAPP_NUMBER
-        ? { label: "Open WhatsApp", href: whatsappLink("Hi FinAI"), external: true }
+        ? { label: "Open WhatsApp", href: whatsappLink("Hi Pency"), external: true }
         : undefined,
     },
     {
@@ -277,7 +277,7 @@ export function CustomerHome() {
         <section aria-labelledby="tools-h" className="lg:col-span-2">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 id="tools-h" className="text-[15px] font-semibold text-fg">
-              What you can do with FinAI
+              What you can do with Pency
             </h2>
             <span className="text-[12px] text-fg-muted">Mostly on WhatsApp</span>
           </div>
@@ -331,7 +331,7 @@ export function CustomerHome() {
               <MessagesSquare className="h-4 w-4 text-fg-muted" /> Need help?
             </h2>
             <p className="mt-2 text-[13px] leading-relaxed text-fg-muted">
-              Ask FinAI on WhatsApp: it can explain anything it does.
+              Ask Pency on WhatsApp: it can explain anything it does.
               {SUPPORT_EMAIL ? (
                 <>
                   {" "}
@@ -345,17 +345,17 @@ export function CustomerHome() {
                   .
                 </>
               ) : (
-                " For anything about your account, contact the FinAI team."
+                " For anything about your account, contact the Pency team."
               )}
             </p>
             {WHATSAPP_NUMBER && (
               <a
-                href={whatsappLink("Hi FinAI, I need help")}
+                href={whatsappLink("Hi Pency, I need help")}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-3 inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-[13px] font-medium text-fg hover:bg-bg-subtle"
               >
-                <MessageCircle className="h-4 w-4 text-brand" /> Message FinAI
+                <MessageCircle className="h-4 w-4 text-brand" /> Message Pency
               </a>
             )}
           </section>
@@ -469,7 +469,7 @@ function BooksSummary({
   );
 }
 
-/** Charts and lists from the books, plus FinAI's latest activity. */
+/** Charts and lists from the books, plus Pency's latest activity. */
 function BooksDetail({
   books,
   activity,
@@ -523,7 +523,7 @@ function BooksDetail({
             <EmptyState
               icon={BarChart3}
               title="Your chart fills in as you go"
-              body="Each month’s sales and expenses show here once invoices and bills come in through FinAI or Zoho Books."
+              body="Each month’s sales and expenses show here once invoices and bills come in through Pency or Zoho Books."
             />
           )}
         </Card>
@@ -596,7 +596,7 @@ function BooksDetail({
         >
           {d.recentBills.length === 0 ? (
             <p className="py-6 text-center text-[13px] text-fg-muted">
-              No bills yet. Send FinAI a photo of one on WhatsApp.
+              No bills yet. Send Pency a photo of one on WhatsApp.
             </p>
           ) : (
             <ul className="divide-y divide-border/70">
@@ -619,7 +619,7 @@ function BooksDetail({
           )}
         </Card>
         <Card
-          title="FinAI activity"
+          title="Pency activity"
           icon={Sparkles}
           action={<TextLink href="/activity">See all</TextLink>}
         >
@@ -627,7 +627,7 @@ function BooksDetail({
             <div className="h-40 animate-pulse rounded-xl bg-bg-elevated" />
           ) : activity.lines.length === 0 ? (
             <p className="py-6 text-center text-[13px] text-fg-muted">
-              What FinAI does for you on WhatsApp shows up here.
+              What Pency does for you on WhatsApp shows up here.
             </p>
           ) : (
             <ul className="divide-y divide-border/70">

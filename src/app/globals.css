@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
- * FinAI design tokens: WhatsApp's dark-mode palette, the same as the
+ * Pency design tokens: WhatsApp's dark-mode palette, the same as the
  * landing page and the admin portal (#0b141a / #111b21 / #202c33 greys,
  * #25d366 and #00a884 greens, #53bdeb blue). Tailwind v4 maps these to
  * utilities automatically.
@@ -164,7 +164,7 @@
 }
 
 /* ------------------------------------------------------------------
- * react-grid-layout overrides — match FinAI dark theme.
+ * react-grid-layout overrides — match Pency dark theme.
  * ------------------------------------------------------------------ */
 .react-grid-item.react-grid-placeholder {
   background: color-mix(in oklch, var(--color-accent) 15%, transparent) !important;
