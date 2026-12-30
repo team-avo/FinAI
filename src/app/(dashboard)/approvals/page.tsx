@@ -26,7 +26,7 @@ const EDITABLE: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  pending: "text-amber-500",
+  pending: "text-warning",
   approved: "text-positive",
   rejected: "text-negative",
   edited: "text-accent",
@@ -508,7 +508,7 @@ export default function ApprovalsPage() {
             const status = item.status === "edited" ? "approved" : item.status;
 
             return (
-              <Card key={item.id} className={cn(isPending && "border-amber-500/30")}>
+              <Card key={item.id} className={cn(isPending && "border-warning/30")}>
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">

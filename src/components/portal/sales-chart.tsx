@@ -13,10 +13,10 @@ import {
 import type { MonthPoint } from "@/lib/portal/statements";
 import { inr } from "./ui";
 
-// Checked with the dataviz palette validator against the #111b21 card:
-// lightness, chroma, colour-blind separation and contrast all pass.
-export const SALES_COLOR = "#21b35f";
-export const EXPENSE_COLOR = "#4aa3df";
+// Set per theme in globals.css, and checked with the dataviz palette validator
+// against each theme's card (#111b21 dark, #ffffff light).
+export const SALES_COLOR = "var(--color-chart-sales)";
+export const EXPENSE_COLOR = "var(--color-chart-expense)";
 
 const tick = { fontSize: 11, fill: "var(--color-fg-subtle)", fontFamily: "var(--font-mono)" };
 

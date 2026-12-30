@@ -8,7 +8,7 @@ export function ShimmerSkeleton({ className, ...props }: HTMLAttributes<HTMLDivE
         "relative overflow-hidden rounded bg-bg-elevated",
         "before:absolute before:inset-0 before:-translate-x-full",
         "before:animate-[shimmer_1.6s_infinite]",
-        "before:bg-gradient-to-r before:from-transparent before:via-white/[0.04] before:to-transparent",
+        "before:bg-gradient-to-r before:from-transparent before:via-[var(--shimmer)] before:to-transparent",
         className,
       )}
       {...props}

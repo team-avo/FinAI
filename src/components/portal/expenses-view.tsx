@@ -73,7 +73,7 @@ export function LineBars({
           </div>
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-bg-subtle">
             <div
-              className="h-full rounded-full bg-[#4aa3df]"
+              className="h-full rounded-full bg-chart-expense"
               style={{ width: `${Math.max((l.amount / peak) * 100, 2)}%` }}
             />
           </div>

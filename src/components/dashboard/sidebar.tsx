@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ThemeSwitch } from "@/components/dashboard/theme-switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { trpc } from "@/lib/trpc/client";
 import { cn } from "@/lib/utils";
@@ -128,6 +129,7 @@ export function Sidebar({
         </div>
 
         <div className="flex flex-col gap-0.5 border-t border-border px-2 py-2">
+          <ThemeSwitch collapsed={collapsed} />
           <SidebarItem
             item={{ href: "/settings", icon: Settings, label: "Settings" }}
             collapsed={collapsed}
@@ -195,7 +197,7 @@ function SidebarItem({
         (collapsed ? (
           <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand" aria-hidden />
         ) : (
-          <span className="ml-auto rounded-full bg-brand px-1.5 text-[11px] font-bold leading-[18px] text-[#04210f] tabular-nums">
+          <span className="ml-auto rounded-full bg-brand px-1.5 text-[11px] font-bold leading-[18px] text-brand-fg tabular-nums">
             {count}
             <span className="sr-only"> waiting</span>
           </span>

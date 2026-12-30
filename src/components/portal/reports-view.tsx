@@ -474,7 +474,7 @@ export function ReportsView() {
                         <span className="inline-flex items-center justify-end gap-2">
                           <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-bg-subtle sm:block">
                             <span
-                              className="block h-full rounded-full bg-[#21b35f]"
+                              className="block h-full rounded-full bg-chart-sales"
                               style={{ width: `${share}%` }}
                             />
                           </span>
