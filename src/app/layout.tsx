@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Schibsted_Grotesk } from "next/font/google";
-import { Toaster } from "sonner";
+import { AppToaster } from "@/components/providers/app-toaster";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { TRPCProvider } from "@/components/providers/trpc-provider";
 import "./globals.css";
@@ -38,19 +38,7 @@ export default function RootLayout({
         <ThemeProvider>
           <TRPCProvider>
             {children}
-            <Toaster
-              theme="dark"
-              position="bottom-right"
-              toastOptions={{
-                style: {
-                  background: "var(--color-bg-elevated)",
-                  border: "1px solid var(--color-border)",
-                  color: "var(--color-fg)",
-                  fontFamily: "var(--font-sans)",
-                  fontSize: "13px",
-                },
-              }}
-            />
+            <AppToaster />
           </TRPCProvider>
         </ThemeProvider>
       </body>

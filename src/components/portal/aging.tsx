@@ -7,10 +7,10 @@ import { inr } from "./ui";
 // Severity runs from "not yet due" to "over 90 days late". Every bar carries
 // its label and amount, so colour is never the only cue.
 const BAR: Record<AgingKey, string> = {
-  current: "bg-[#21b35f]",
+  current: "bg-chart-sales",
   d1_30: "bg-warning/70",
   d31_60: "bg-warning",
-  d61_90: "bg-[#f08a4b]",
+  d61_90: "bg-chart-late",
   d90: "bg-negative",
 };
 

@@ -64,7 +64,7 @@ export function UserMenu() {
 
         <DropdownMenuItem
           onClick={handleSignOut}
-          className="text-red-500 focus:text-red-500 focus:bg-red-500/10"
+          className="text-negative focus:text-negative focus:bg-negative/10"
         >
           <LogOut className="mr-2 h-3.5 w-3.5" />
           Sign out
