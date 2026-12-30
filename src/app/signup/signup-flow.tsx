@@ -4,7 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { indianMobile, prettyIndianMobile } from "@/lib/signup/phone";
 import { trpc } from "@/lib/trpc/client";
 import { type BusinessDraft, BusinessStep } from "./steps-business";
-import { PasswordStep, SoftwareStep, ZohoConnected, ZohoFailed } from "./steps-software";
+import {
+  PasswordStep,
+  SoftwareStep,
+  ZohoConnected,
+  ZohoFailed,
+  ZohoNoBooks,
+} from "./steps-software";
 import { CodeStep, ExistingStep, type Person, type SentCode, YouStep } from "./steps-you";
 import { Heading, type SampleInvoice, Shell } from "./ui";
 
@@ -15,7 +21,7 @@ export interface SignupStart {
   /** Came from "Get a sign-in code on WhatsApp" on the sign-in page. */
   signInOnly: boolean;
   /** Back from Zoho's sign-in page. */
-  zoho: "connected" | "failed" | null;
+  zoho: "connected" | "failed" | "no_books" | null;
 }
 
 /** Before the WhatsApp number is confirmed: no account yet. */
@@ -215,6 +221,8 @@ export function SignupFlow({ start }: { start: SignupStart }) {
           <ZohoConnected onDone={refresh} />
         ) : zoho === "failed" ? (
           <ZohoFailed onSkip={skipSoftware} skipping={skip.isPending} />
+        ) : zoho === "no_books" ? (
+          <ZohoNoBooks onSkip={skipSoftware} skipping={skip.isPending} />
         ) : (
           <SoftwareStep onSkip={skipSoftware} skipping={skip.isPending} onPick={setSoftware} />
         )}

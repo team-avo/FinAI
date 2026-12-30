@@ -19,6 +19,26 @@ import {
 
 const ZOHO_CONNECT = "/api/zoho/connect?from=signup";
 const ZOHO_SIGN_UP = "https://www.zoho.com/in/books/signup/";
+/** Zoho Books opens on its organisation details page for an account with no organisation. */
+const ZOHO_BOOKS_SETUP = "https://books.zoho.in/app";
+
+const newTab = { target: "_blank", rel: "noopener noreferrer" } as const;
+const linkClass = "font-semibold text-brand hover:underline";
+
+function Steps({ items }: { items: React.ReactNode[] }) {
+  return (
+    <ol className="space-y-2.5">
+      {items.map((item, i) => (
+        <li key={i} className="flex gap-3 text-[14px] leading-relaxed text-fg-muted">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 text-[12px] font-semibold text-accent">
+            {i + 1}
+          </span>
+          <span>{item}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function Allowing() {
   const items = [
@@ -54,6 +74,7 @@ export function SoftwareStep({
 }) {
   const [software, setSoftware] = useState("");
   const [hasZoho, setHasZoho] = useState<"yes" | "no">("yes");
+  const [openedSignUp, setOpenedSignUp] = useState(false);
 
   return (
     <div>
@@ -115,10 +136,25 @@ export function SoftwareStep({
               ))}
             </div>
             {hasZoho === "no" && (
-              <p className="mt-3 text-[13px] leading-relaxed text-fg-subtle">
-                Zoho’s sign-up opens in a new tab. Make your Zoho Books company there, then come
-                back here and choose Continue to Zoho.
-              </p>
+              <div className="mt-4">
+                <Steps
+                  items={[
+                    <>
+                      <a
+                        href={ZOHO_SIGN_UP}
+                        {...newTab}
+                        className={linkClass}
+                        onClick={() => setOpenedSignUp(true)}
+                      >
+                        Sign up for Zoho Books
+                      </a>{" "}
+                      with your email. It opens in a new tab.
+                    </>,
+                    "Zoho Books then asks for your organisation details. Fill them in and save.",
+                    "Come back to this tab and choose Continue to Zoho, then allow pency.ai.",
+                  ]}
+                />
+              </div>
             )}
           </fieldset>
           <Allowing />
@@ -127,14 +163,9 @@ export function SoftwareStep({
 
       <Actions>
         {software === "zoho" ? (
-          hasZoho === "no" ? (
+          hasZoho === "no" && !openedSignUp ? (
             <Primary asChild>
-              <a
-                href={ZOHO_SIGN_UP}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setHasZoho("yes")}
-              >
+              <a href={ZOHO_SIGN_UP} {...newTab} onClick={() => setOpenedSignUp(true)}>
                 Sign up for Zoho Books
               </a>
             </Primary>
@@ -178,6 +209,60 @@ export function ZohoFailed({ onSkip, skipping }: { onSkip: () => void; skipping:
         </Secondary>
       </Actions>
       <Footnote>If someone else manages Zoho, ask them to help from the dashboard later.</Footnote>
+    </div>
+  );
+}
+
+/** Zoho let pency.ai in, but the Zoho account has no Zoho Books organisation yet. */
+export function ZohoNoBooks({ onSkip, skipping }: { onSkip: () => void; skipping: boolean }) {
+  const [opened, setOpened] = useState(false);
+  return (
+    <div>
+      <Heading
+        title="Set up your Zoho Books organisation"
+        text="Your Zoho account is ready, but it doesn’t have a Zoho Books organisation yet. Add your organisation details in Zoho Books, then allow pency.ai."
+      />
+      <div className="rounded-lg border border-border bg-bg-elevated p-5">
+        <Steps
+          items={[
+            <>
+              <a
+                href={ZOHO_BOOKS_SETUP}
+                {...newTab}
+                className={linkClass}
+                onClick={() => setOpened(true)}
+              >
+                Open Zoho Books
+              </a>{" "}
+              in a new tab. Sign in with the Zoho login you just used.
+            </>,
+            "Fill in your organisation name, location and the other details, then save.",
+            "Come back to this tab and choose Allow pency.ai.",
+          ]}
+        />
+      </div>
+      <Actions>
+        {opened ? (
+          <Primary asChild>
+            <a href={ZOHO_CONNECT}>Allow pency.ai</a>
+          </Primary>
+        ) : (
+          <Primary asChild>
+            <a href={ZOHO_BOOKS_SETUP} {...newTab} onClick={() => setOpened(true)}>
+              Open Zoho Books
+            </a>
+          </Primary>
+        )}
+        <Secondary type="button" onClick={onSkip} disabled={skipping}>
+          {skipping ? "Saving…" : "I’ll do this later"}
+        </Secondary>
+      </Actions>
+      <Footnote>
+        Already set up your organisation?{" "}
+        <a href={ZOHO_CONNECT} className={linkClass}>
+          Allow pency.ai now
+        </a>
+      </Footnote>
     </div>
   );
 }
